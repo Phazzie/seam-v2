@@ -34,7 +34,8 @@ jobs:
       # The committed dist/ is what the plugin runs, so it must match the source.
       - name: Committed dist matches the source
         shell: bash
-        run: git diff --exit-code -- dist || { echo "dist/ is out of date: run npm run build and commit it."; exit 1; }
+        run: |
+          git diff --exit-code -- dist || { echo "dist/ is out of date: run npm run build and commit it."; exit 1; }
 
       - name: Unit tests
         run: npx vitest run test/unit
