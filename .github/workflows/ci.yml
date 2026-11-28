@@ -14,6 +14,9 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    # Linux is informational for now: 36 unit tests assume Windows path rules (issue #28). It becomes required once they are
+    # marked Windows-only or made portable.
+    continue-on-error: ${{ matrix.os == 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
