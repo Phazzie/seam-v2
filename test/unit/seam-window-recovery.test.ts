@@ -109,7 +109,7 @@ describe('no record of the protected files (the data folder was lost)', () => {
   });
 });
 
-const HOPELESS = { dataDir: null, pluginData: null, pluginRoot: null, desktopDir: null };
+const HOPELESS = { dataDir: null, pluginData: null, pluginRoot: null, desktopDir: null, claudeDir: '' };
 
 describe('what the window says when it cannot read the project', () => {
   test('a damaged record points at repair (choice 3)', async () => {
