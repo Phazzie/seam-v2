@@ -14,7 +14,7 @@ import { logLine } from '../lib/log.ts';
 import { registerProject } from '../lib/paths.ts';
 import { isListed } from '../lib/registry.ts';
 import { withEffectiveRoots } from '../lib/roots.ts';
-import { readState, withLock, writeState } from '../lib/store.ts';
+import { mendState, readState, withLock, writeState } from '../lib/store.ts';
 import { ENV_PATH, findRoot, readEnvFile } from './home.ts';
 import { recoveredEnv, requireFolders } from './initenv.ts';
 import { lostStateRefusal } from './initsigns.ts';
@@ -70,8 +70,10 @@ function shortcutNote(root: string, o: InitOptions): string {
 
 /**
  * Make an incomplete setup whole again (R77): write env.json (from the guard's saved copy of it, folders and all, R84), make sure the data
- * folder is there and the project is listed in it, and put the state's copy where the guard looks for it. The guard's record agrees with
- * the env.json written, in the same hold of the project lock, so the next check does not take it for tampering. The guard's record of the protected files lives in the data folder; if that was lost,
+ * folder is there and the project is listed in it, and put the state's copy where the guard looks for it (a copy that survived wins over
+ * state.json, which is put back from it: a state changed behind the guard is not made the trusted one, R85). The guard's record agrees with
+ * the env.json written, in the same hold of the project lock, so the next check does not take it for tampering. The guard's record of the
+ * protected files lives in the data folder; if that was lost,
  * the owner's "accept my own edits" in the Seam Approve window takes a fresh one, so nothing the AI can run does.
  */
 function completeSetup(root: string, o: InitOptions): string {
@@ -82,6 +84,7 @@ function completeSetup(root: string, o: InitOptions): string {
   withLock(root, () => {
     atomicWrite(join(root, ENV_PATH), `${JSON.stringify(env, null, 2)}\n`);
     registerProject(root, o.dataDir);
+    mendState(root, o.dataDir); // the guard's copy of the state, if it survives, is the trusted one: state.json is put back from it, not the copy from state.json (R85)
     writeState(root, o.dataDir, readState(root));
     takeInFiles(buildCtx(root, o.dataDir, o.pluginRoot, o.now ?? new Date()), [ENV_PATH]);
   });

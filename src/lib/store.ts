@@ -59,9 +59,10 @@ function textOrNull(file: string): string | null {
  * changed it behind the guard (the phase set ahead, say) and a refusal were then recorded, the change would be copied into the
  * copy and kept. If the two differ the copy wins, whether state.json was changed, deleted or filled with junk, or a write was
  * interrupted after the copy (the copy goes first, so it is the newer one): state.json is put back from it and the change is made on that.
- * Under the lock. A project with no copy yet has nothing to compare with.
+ * Under the lock. A project with no copy yet has nothing to compare with. (`seam init` completing a setup does the same before it
+ * rewrites the state's copy, R85.)
  */
-function mendState(root: string, dataDir: string): void {
+export function mendState(root: string, dataDir: string): void {
   const copy = textOrNull(join(dataDir, 'mirror', rootKey(root), 'state.json'));
   if (copy === null || textOrNull(join(root, STATE_PATH)) === copy) return;
   atomicWrite(join(root, STATE_PATH), copy);
