@@ -14,9 +14,6 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    # Linux is informational for now: 36 unit tests assume Windows path rules (issue #28). It becomes required once they are
-    # marked Windows-only or made portable.
-    continue-on-error: ${{ matrix.os == 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +38,16 @@ jobs:
           git diff --exit-code -- dist || { echo "dist/ is out of date: run npm run build and commit it."; exit 1; }
 
       - name: Unit tests
+        if: matrix.os == 'windows-latest'
         run: npx vitest run test/unit
+
+      # On Linux, eight files whose tests assume Windows path rules are left out until issue #28 marks them Windows-only or
+      # makes them portable. Everything else must pass on Linux too.
+      - name: Unit tests (Linux, without the Windows-only files of issue 28)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          npx vitest run test/unit             --exclude test/unit/classify-config.test.ts             --exclude test/unit/classify-edge.test.ts             --exclude test/unit/classify-pathext.test.ts             --exclude test/unit/classify-pathext2.test.ts             --exclude test/unit/classify-scripts.test.ts             --exclude test/unit/command-limits.test.ts             --exclude test/unit/command-paths.test.ts             --exclude test/unit/read-search.test.ts
 
       # Stage 1 is complete, so the cheat tests (the guard against the known cheats) are required.
       - name: Cheat tests
