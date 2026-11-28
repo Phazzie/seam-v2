@@ -42,7 +42,7 @@ Code there with the plugin loaded, as above. Then ask Claude, in plain words:
 
 1. **"Run `seam init`."** This starts the project: it makes a `.seam` folder, which holds the
    plugin's records. Don't edit anything in it by hand.
-2. **"Run `seam install-shortcut`."** This puts a **Seam Approve** shortcut on your desktop.
+2. **"Run `seam install-shortcut`."** This puts a **Seam Approve - <project folder>** shortcut on your desktop, one per project.
 
 If Claude Code asks whether Claude may run these, say yes. From then on, the guard watches
 every file change, command and file read in that project.
@@ -55,7 +55,7 @@ The `seam` command is on Claude's own command line only. In a terminal of your o
 This is the only place you approve things. Chat messages can come from automated sources, so
 a typed "yes" in the chat can't prove it was you. The window can.
 
-Double-click **Seam Approve** on your desktop when Claude tells you something is waiting.
+Double-click your project's **Seam Approve - <project folder>** shortcut on your desktop when Claude tells you something is waiting.
 
 - **If something is waiting:** the window shows a plain-English summary and a 4-character
   code. Type the code back to approve it. Three wrong tries and nothing is approved; open the

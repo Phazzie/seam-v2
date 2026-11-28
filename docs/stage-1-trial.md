@@ -8,7 +8,7 @@ Two things only you can do. Everything else in this page is already done.
 
 The practice app is waiting for your approval. It is in the "tests" phase, and a "freeze" request is open.
 
-1. **Double-click "Seam Approve" on your desktop.** A black window opens.
+1. **Double-click "Seam Approve - seam-v2-practice" on your desktop.** A black window opens.
 2. **Read the summary.** It should say "Approval: freeze", that Seam will "lock the plan, the tests and the planned files, and let the builders start", that the plan has 2 seams and 2 files, and list 3 fingerprinted files. Under it is a 4-character code.
 3. **Type the code shown and press Enter.** (Optional first: type a wrong code once. It should say "That is not the code." and ask again.)
 4. **You should now see:** `Approved freeze. The project is now in the build phase.` Press any key to close the window.
