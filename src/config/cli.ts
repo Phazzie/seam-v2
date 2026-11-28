@@ -32,3 +32,9 @@ export function readCliEnv(env: NodeJS.ProcessEnv): CliEnv {
     claudeDir: text(env.CLAUDE_CONFIG_DIR) ?? join(homedir(), '.claude'),
   };
 }
+
+/** SEAM_DESKTOP_DIR as this process has it: the shortcut code falls back to it wherever no desktop folder is handed in, so the
+ * test run (vitest.config.ts sets it) never puts a shortcut on the owner's real desktop, however a test calls in. */
+export function desktopOverride(): string | null {
+  return text(process.env.SEAM_DESKTOP_DIR);
+}

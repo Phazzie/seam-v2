@@ -6,6 +6,7 @@
 // starting a window by itself with node, npx or Start-Process; it is a check against a helpful AI, not against an attacker.
 import { existsSync, mkdirSync } from 'node:fs';
 import { atomicWrite } from '../lib/atomic.ts';
+import { desktopOverride } from '../config/cli.ts';
 import { approveScript } from './approvescript.ts';
 import { powershell, quoted } from './powershell.ts';
 import { dropOldScript, makeLink } from './shortcutlink.ts';
@@ -50,13 +51,7 @@ export function launchedByShortcut(script: string, chain: (pid: number) => Proce
 /** The folder the desktop shortcut goes in: the one handed in (a test), or the real desktop, which Windows may keep somewhere other than `~/Desktop` (OneDrive). Null where there is no such shortcut (not Windows). */
 export function desktopFolder(injected: string | null, platform: NodeJS.Platform = process.platform): string | null {
   if (platform !== 'win32') return null;
-  return injected ?? testDesktop() ?? powershell("[Environment]::GetFolderPath('Desktop')", 'find the desktop folder').trim();
-}
-
-/** SEAM_DESKTOP_DIR, set for the whole test run (vitest.config.ts), so no test, however it calls in, puts a shortcut on the owner's real desktop. */
-function testDesktop(): string | null {
-  const dir = process.env.SEAM_DESKTOP_DIR;
-  return dir === undefined || dir === '' ? null : dir;
+  return injected ?? desktopOverride() ?? powershell("[Environment]::GetFolderPath('Desktop')", 'find the desktop folder').trim();
 }
 
 export interface ShortcutOptions {
@@ -77,7 +72,7 @@ export function installShortcut(o: ShortcutOptions): { script: string; link: str
   const script = scriptPathFor(o.dataDir, o.root);
   mkdirSync(o.dataDir, { recursive: true });
   atomicWrite(script, approveScript(o.root, o.pluginRoot));
-  const folder = o.desktopDir ?? testDesktop();
+  const folder = o.desktopDir ?? desktopOverride();
   const desktop = folder === null ? "[Environment]::GetFolderPath('Desktop')" : quoted(folder);
   const link = makeLink({ root: o.root, script, desktop });
   if (link === '' || !existsSync(link)) throw new Error('Could not make the Seam Approve shortcut: Windows did not create it.');
