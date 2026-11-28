@@ -5,3 +5,6 @@ dist/** text eol=lf
 
 # The owner's shell launcher is run by sh: it must keep LF line endings on a Windows checkout (autocrlf would break the shebang).
 bin/seam text eol=lf
+
+# The owner's batch launcher is run by cmd.exe: it must keep CRLF line endings, also on a Linux checkout.
+bin/seam.cmd text eol=crlf
