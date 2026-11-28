@@ -7,8 +7,13 @@ on:
 
 jobs:
   test:
-    # The guard is Windows-first (paths, PowerShell, PATHEXT), so CI runs on Windows.
-    runs-on: windows-latest
+    # The guard is Windows-first (paths, PowerShell, PATHEXT), so the main job runs on Windows; Linux runs the same checks below.
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -17,31 +22,23 @@ jobs:
         with:
           node-version: 24
 
-      - name: Is there a Node project yet?
-        id: project
-        shell: bash
-        run: |
-          if [ -f package.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "No package.json yet: nothing to check."; fi
-
       - name: Install
-        if: steps.project.outputs.present == 'true'
         run: npm ci
 
       - name: Type check
-        if: steps.project.outputs.present == 'true'
         run: npm run typecheck
 
       - name: Build
-        if: steps.project.outputs.present == 'true'
         run: npm run build
 
+      # The committed dist/ is what the plugin runs, so it must match the source.
+      - name: Committed dist matches the source
+        shell: bash
+        run: git diff --exit-code -- dist || { echo "dist/ is out of date: run npm run build and commit it."; exit 1; }
+
       - name: Unit tests
-        if: steps.project.outputs.present == 'true'
         run: npx vitest run test/unit
 
-      # The cheat suite is red by design until the guard is complete (stage 1, Task 13).
-      # It runs here for visibility and becomes required once stage 1 is finished.
-      - name: Cheat tests (informational until stage 1 is complete)
-        if: steps.project.outputs.present == 'true' && hashFiles('test/cheats/**') != ''
-        continue-on-error: true
+      # Stage 1 is complete, so the cheat tests (the guard against the known cheats) are required.
+      - name: Cheat tests
         run: npx vitest run test/cheats
