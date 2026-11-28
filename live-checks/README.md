@@ -148,3 +148,16 @@ PROBE_MODE=block-stop-exit2 PROBE_RUN=k2 live-checks/run.sh $P \
 ```bash
 node -e 'const fs=require("fs");for(const l of fs.readFileSync("live-checks/out/hook-log.jsonl","utf8").trim().split("\n")){const e=JSON.parse(l);if(e.run!==process.argv[1])continue;const i=e.input||{};console.log(e.ts.slice(11,23),e.phase,i.hook_event_name||e.event,i.tool_name||"",i.agent_id||"",i.agent_type||"")}' ab
 ```
+
+## The stage 1 trial on the practice app
+
+The trial of the real plugin on a copy of the practice app is written up in [docs/stage-1-trial.md](../docs/stage-1-trial.md). Its scripts:
+
+- `setup-practice.sh [phase]`: copies `test/fixtures/practice-app` to `../seam-v2-practice` (next to the repo, **not inside it**: the guard
+  treats everything under the plugin's own folder as the plugin's files), `git init`, `seam init` with the data folder the hooks get
+  under `--plugin-dir` (`<home>/.claude/plugins/data/seam-v2-inline`), then `practice-phase.mjs`.
+- `practice-phase.mjs <folder> <phase> [--skeletons]`: moves the app to a phase through the guard's own store, and writes the skeletons.
+- `trial-run.sh "<request>"`: one headless `claude -p --plugin-dir <repo>` request in the practice app (`TRIAL_RUN=<label>`;
+  `--permission-mode acceptEdits` unless `TRIAL_PERMISSIONS=owner-default`). Output: `scratch/trial-<label>.jsonl`, the debug log
+  `scratch/trial-debug-<label>.log`.
+- `summarize-trial.mjs <label>`: what Claude called, what came back, what it said.

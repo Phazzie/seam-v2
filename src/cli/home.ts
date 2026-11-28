@@ -8,6 +8,7 @@ import type { SeamEnv } from '../formats/env.ts';
 import { buildCtx } from '../guard/context.ts';
 import type { Ctx } from '../types.ts';
 import type { CliEnv } from '../config/cli.ts';
+import { claudeDataDir } from './claudedata.ts';
 
 export { ENV_PATH };
 export type { SeamEnv };
@@ -41,10 +42,13 @@ export function whereAmI(cwd: string, env: CliEnv, pluginRoot: string): Where {
   return { root, dataDir, pluginRoot };
 }
 
-/** The data folder `seam init` writes down: the one it was told, or the one Claude Code gave it. */
-export function dataDirForInit(env: CliEnv): string {
-  const dir = env.dataDir ?? env.pluginData;
-  if (dir === null) throw new Error("seam doesn't know where the plugin keeps its data. Start it from Claude Code, or set SEAM_DATA_DIR to the plugin's data folder (Claude Code keeps it under .claude/plugins/data/), and run seam init again.");
+/**
+ * The data folder `seam init` writes down: the one it was told, the one Claude Code gave it (a hook gets it; a command run through the
+ * Bash tool does not), or the one Claude Code keeps for the plugin in `pluginRoot`, if that is there.
+ */
+export function dataDirForInit(env: CliEnv, pluginRoot: string): string {
+  const dir = env.dataDir ?? env.pluginData ?? claudeDataDir(pluginRoot, env.claudeDir);
+  if (dir === null) throw new Error("seam doesn't know where the plugin keeps its data. Run it in a Claude Code session started with the plugin loaded, or set SEAM_DATA_DIR to the plugin's data folder (Claude Code keeps it under .claude/plugins/data/), and run seam init again.");
   return dir;
 }
 
