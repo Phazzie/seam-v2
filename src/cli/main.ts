@@ -10,6 +10,8 @@ import { dataDirForInit, loadCtx, whereAmI } from './home.ts';
 import { initProject } from './init.ts';
 import { renderReport } from './report.ts';
 import { repair } from './repair.ts';
+import { isPipeCommand } from '../pipeline/commands.ts';
+import { runPipe } from './pipe.ts';
 import { requestApproval } from './request.ts';
 import { installShortcut } from './shortcut.ts';
 import { scriptPathFor } from './shortcutnames.ts';
@@ -22,6 +24,9 @@ const HELP = [
   '  request <kind>      ask the owner to approve a step: features, freeze, flips, cutover, reopen, park or edit',
   '  init                start a seam project in this folder (--app-root <dir>, --legacy <dir>)',
   '  install-shortcut    put a "Seam Approve - <folder name>" shortcut for this project on the desktop',
+  '  check-plan          check the plan, then skeleton, advance, check-tests, freeze-page',
+  '  next                the build loop: next, claim, grade, note, verdict, resume',
+  '  probe               probe, mocks, flip-check, design-check, cutover, ci, add, commit, pr',
   'For the owner only (they refuse to run without a real keyboard, and window and approve only from the Seam Approve shortcut):',
   '  window              what the Seam Approve shortcut runs: approve a request, or a menu (report, accept your own edits, repair)',
   '  approve             approve what was asked for',
@@ -77,6 +82,10 @@ export async function main(args: string[], env: NodeJS.ProcessEnv, cwd: string, 
         return 0;
       }
       default:
+        if (isPipeCommand(sub)) {
+          out(await runPipe(loadCtx(where()), sub, rest));
+          return 0;
+        }
         process.stderr.write(`seam: "${sub}" is not a seam command.\n${HELP}\n`);
         return 1;
     }

@@ -1,5 +1,5 @@
-// What each kind of approval means, and how it moves the project (stage 1: the features approval and the freeze move the
-// phase; park and edit let a halted run carry on; the others are recorded, and their moves arrive with their stages).
+// What each kind of approval means, and how it moves the project. Features and freeze move the early
+// phases. Flips and cutover move the later ones. Park and edit clear a halt. Reopen stays put.
 import { ApprovalRecordSchema } from '../formats/state.ts';
 import type { ApprovalRecord } from '../formats/state.ts';
 import type { Phase } from '../types.ts';
@@ -33,6 +33,14 @@ export function moveFor(kind: Kind, phase: Phase): Move {
   if (kind === 'freeze') {
     if (phase === 'tests') return { ok: true, next: 'build' };
     return { ok: false, why: `a freeze can only be approved in the tests phase (this project is in the ${phase} phase)` };
+  }
+  if (kind === 'flips') {
+    if (phase === 'build') return { ok: true, next: 'flip' };
+    return { ok: false, why: `the flips can only be approved in the build phase (this project is in the ${phase} phase)` };
+  }
+  if (kind === 'cutover') {
+    if (phase === 'flip') return { ok: true, next: 'cutover' };
+    return { ok: false, why: `the cutover can only be approved in the flip phase (this project is in the ${phase} phase)` };
   }
   return stay(phase);
 }

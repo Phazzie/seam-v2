@@ -87,7 +87,8 @@ describe('programs that start another program, or run code from text, are not on
 
 describe('programs that are on the list, used in a way that is not', () => {
   const WRONG = (name: string): RegExp => new RegExp(`'${name}[^']*' isn't allowed here`);
-  test.each(['seam bogus', 'seam', 'seam reports', 'seam commit', 'seam add x'])('%s', (command) => expect(whyNot(s, command)).toMatch(/isn't allowed here: that is not one of the seam commands/));
+  test.each(['seam bogus', 'seam', 'seam reports'])('%s', (command) => expect(whyNot(s, command)).toMatch(/isn't allowed here: that is not one of the seam commands/));
+  test.each(['seam commit', 'seam add x', 'seam check-plan', 'seam next'])('%s is a pipeline command, so the guard allows it', (command) => expectRuns(s, command));
   test.each([
     'git branch -d x', 'git branch -D x', 'git branch -m a b', 'git branch -M a b', 'git branch -c a b', 'git branch -C a b', 'git branch -f x', 'git branch -u x',
     'git branch --delete x', 'git branch --move a b', 'git branch --copy a b', 'git branch --force x', 'git branch --set-upstream-to=x', 'git branch --edit-description',
