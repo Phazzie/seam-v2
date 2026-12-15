@@ -9,8 +9,8 @@ import { lstatSync, readlinkSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, parse, resolve } from 'node:path';
 import { plainPath, WIN } from './winpath.ts';
 
-/** Error codes that mean "nothing is there (yet)": the normal case for a file about to be made. */
-const MISSING = new Set(['ENOENT', 'ENOTDIR', 'EINVAL']);
+/** Error codes that mean "nothing is there (yet)", or the name cannot be a directory. A file about to be made, and a name the system refuses as too long, are both walked up to a parent that does exist. */
+const MISSING = new Set(['ENOENT', 'ENOTDIR', 'EINVAL', 'ENAMETOOLONG']);
 const MAX_LINK_HOPS = 32;
 
 /**

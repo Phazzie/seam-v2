@@ -18,7 +18,7 @@ export function roomPaths(plan: Plan, target: string, contracts: readonly string
   if (planned === null) throw new Error(`${target} is not in the plan, so it has no room to build in.`);
   const paths = new Set<string>([target, ...contracts]);
   for (const spec of planned.file.imports) {
-    const dep = plannedFiles(plan).find((item) => importsPath(spec, item.file.path));
+    const dep = plannedFiles(plan).find((item) => importsPath(target, spec, item.file.path));
     if (dep !== undefined) paths.add(dep.file.path);
   }
   const leaked = [...paths].filter(roomLeak);

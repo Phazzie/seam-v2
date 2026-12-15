@@ -17,7 +17,7 @@ describe('R62: more launchers are code files', () => {
   test.each(MORE)('.%s', (ext) => {
     expect(isCodeFile(`vitest.${ext}`)).toBe(true);
     expect(isCodeFile(`tools/X.${ext.toUpperCase()}`)).toBe(true);
-    expect(isCodeFile(`vitest.${ext}.`)).toBe(true);
+    if (process.platform === 'win32') expect(isCodeFile(`vitest.${ext}.`)).toBe(true);
     expect(p.at(`vitest.${ext}`)).toBe('app-code');
     expect(p.at(`src/deep/vitest.${ext}`)).toBe('app-code');
   });
@@ -46,7 +46,10 @@ describe('R62: the extensions in this machine\'s PATHEXT are code files', () => 
   });
   test('every extension in it is code, in any case and any folder, and nothing else is', () => {
     vi.stubEnv('PATHEXT', '.COM;.EXE;.CPL;.FOO;.QUX-X');
-    for (const path of ['vitest.foo', 'a/b/vitest.FOO', 'vitest.qux-x', 'x.Cpl', 'vitest.foo.', 'src\\x.foo']) expect(isCodeFile(path), path).toBe(true);
+    for (const path of ['vitest.foo', 'a/b/vitest.FOO', 'vitest.qux-x', 'x.Cpl']) expect(isCodeFile(path), path).toBe(true);
+    if (process.platform === 'win32') {
+      for (const path of ['vitest.foo.', 'src\\x.foo']) expect(isCodeFile(path), path).toBe(true);
+    }
     for (const path of ['vitest.fooo', 'vitest.foo.txt', 'vitest', 'foo', '.foo.d/x', 'dir.foo/readme']) expect(isCodeFile(path), path).toBe(false);
     expect(p.at('vitest.foo')).toBe('app-code');
   });

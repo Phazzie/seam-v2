@@ -76,6 +76,10 @@ describe('skeletons and the exam', () => {
     const problems = testProblems('tests/total.test.ts', text);
     expect(problems.join('\n')).toMatch(/\.skip/);
     expect(problems.join('\n')).toMatch(/no assertion/);
+    const suite = "import { describe, test, expect } from 'vitest';\ndescribe.skip('later', () => { test('x', () => { expect(1).toBe(1); }); });\n";
+    expect(testProblems('tests/total.test.ts', suite).join('\n')).toMatch(/describe\.skip/);
+    const focused = "import { describe, test, expect } from 'vitest';\ndescribe.only('now', () => { test('x', () => { expect(1).toBe(1); }); });\n";
+    expect(testProblems('tests/total.test.ts', focused).join('\n')).toMatch(/describe\.only/);
   });
 
   test('the exam accepts a run that fails on the skeleton and on the hollow copy', async () => {

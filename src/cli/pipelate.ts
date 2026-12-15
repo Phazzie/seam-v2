@@ -8,6 +8,7 @@ import { atomicWrite } from '../lib/atomic.ts';
 import { loadRun } from '../formats/run.ts';
 import { withLock } from '../lib/store.ts';
 import { ciProblems } from '../pipeline/ci.ts';
+import { placePlanPath } from '../pipeline/place.ts';
 import { checklist, tick, unticked } from '../pipeline/cutover.ts';
 import { flipBlock } from '../pipeline/flip.ts';
 import { asJson, fixtureModule, fixtureName, fixturePath } from '../pipeline/fixtures.ts';
@@ -71,13 +72,14 @@ export function writeMocks(ctx: Ctx): string {
   const wrote: string[] = [];
   withLock(ctx.root, () => {
     for (const item of mocks) {
-      const current = readText(ctx.root, item.file.path);
+      const key = placePlanPath(ctx.root, ctx.appRoot, item.file.path);
+      const current = readText(ctx.root, key);
       if (current !== null && !current.includes(SKELETON_THROW)) continue;
       const saved = listFiles(ctx.root, `fixtures/${item.seam.id}`).find((path) => path.endsWith('.ts'));
       if (saved === undefined) continue;
       const name = saved.split('/').pop()?.replace(/\.ts$/, '') ?? 'answer';
       const specifier = `../${saved.replace(/\.ts$/, '')}`;
-      save(ctx, item.file.path, mockText(item.seam.id, item.file, name, specifier));
+      save(ctx, key, mockText(item.seam.id, item.file, name, specifier));
       wrote.push(item.file.path);
     }
   });
@@ -131,9 +133,10 @@ export function runCi(ctx: Ctx): string {
   if (ctx.plan === null) throw new Error('There is no plan.');
   const lock = ctx.lock ?? loadLock(ctx.root);
   if (lock === null) throw new Error('There is no lock, so the check has nothing to compare against.');
-  const files = new Map(plannedFiles(ctx.plan).map((item) => [item.file.path, readText(ctx.root, item.file.path)]));
+  const keys = new Map(plannedFiles(ctx.plan).map((item) => [item.file.path, placePlanPath(ctx.root, ctx.appRoot, item.file.path)]));
+  const files = new Map(plannedFiles(ctx.plan).map((item) => [item.file.path, readText(ctx.root, keys.get(item.file.path) ?? item.file.path)]));
   const tests = listFiles(ctx.root, 'tests').filter((path) => path.endsWith('.ts') || path.endsWith('.tsx')).map((path) => ({ path, text: readText(ctx.root, path) ?? '' }));
-  const problems = ciProblems({ plan: ctx.plan, lock, files, tests });
+  const problems = ciProblems({ plan: ctx.plan, lock, files, keys, tests });
   if (problems.length > 0) throw new Error(`The pull-request check failed:\n${problems.map((problem) => `  ${problem}`).join('\n')}`);
   return 'The pull-request check passed.';
 }

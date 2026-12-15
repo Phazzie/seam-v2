@@ -23,11 +23,12 @@ export function builderPrompt(file: FilePlan, path: string, note: string): strin
   return lines.join('\n');
 }
 
-/** What the describer is told. The code it reads has comments removed by the caller. */
-export function describerPrompt(path: string): string {
+/** What the describer is told. `review` is the comment-stripped copy. `path` is the file the note is about. */
+export function describerPrompt(path: string, review: string): string {
   return [
-    `Read ${path} with the comments removed and say what it does, in a few sentences.`,
+    `Read ${review} and say what it does, in a few sentences. The comments have already been removed.`,
     'You have not seen the plan. Do not guess what it was supposed to do. Say only what the code does.',
+    `When you answer, you are describing ${path}.`,
   ].join('\n');
 }
 

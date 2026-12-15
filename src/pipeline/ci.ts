@@ -7,11 +7,13 @@ import { codeRuleProblems } from '../lib/rules.ts';
 import { plannedFiles } from './planfiles.ts';
 import { testProblems } from './testscan.ts';
 
-/** The texts the check needs. A missing file is `null`. */
+/** The texts the check needs. A missing file is `null`. `keys` maps a plan path to its lock key. */
 export interface CiInput {
   plan: Plan;
   lock: Lock;
   files: ReadonlyMap<string, string | null>;
+  /** Lock key for a plan path. Absent means the plan path is the key. */
+  keys?: ReadonlyMap<string, string>;
   tests: readonly { path: string; text: string }[];
 }
 
@@ -25,7 +27,8 @@ export function ciProblems(input: CiInput): string[] {
       problems.push(`${file.path} is in the plan but missing`);
       continue;
     }
-    problems.push(...checkAgainstLock(file.path, text, input.lock, input.plan).map((problem) => `${file.path} ${problem}`));
+    const key = input.keys?.get(file.path) ?? file.path;
+    problems.push(...checkAgainstLock(key, text, input.lock, input.plan).map((problem) => `${file.path} ${problem}`));
     problems.push(...codeRuleProblems(file.path, text).map((problem) => `${file.path} ${problem}`));
   }
   for (const test of input.tests) problems.push(...testProblems(test.path, test.text));

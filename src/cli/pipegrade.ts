@@ -9,6 +9,7 @@ import { parseVerdict, verdictProblems } from '../pipeline/verdict.ts';
 import type { Ctx } from '../types.ts';
 import { triesFor } from '../pipeline/turn.ts';
 import { readText } from './pipeio.ts';
+import { destination } from './pipeplan.ts';
 import { keepRun, parkFile } from './pipebuild.ts';
 
 /** Save what the describer said, so the checker can compare it with the file. */
@@ -37,7 +38,7 @@ export function recordVerdict(ctx: Ctx, file: string | undefined, words: readonl
   if (file === undefined) throw new Error('seam verdict needs the file, then PASS with step:line cites, or FAIL and a reason.');
   if (ctx.plan === null) throw new Error('There is no plan.');
   const planned = fileOf(ctx, file);
-  const text = readText(ctx.root, file);
+  const text = readText(ctx.root, destination(ctx, file));
   if (text === null) throw new Error(`${file} is not on disk, so it cannot be checked.`);
   const verdict = parseVerdict(words.join(' '));
   const problems = verdictProblems(planned, verdict);
@@ -58,6 +59,7 @@ export function recordVerdict(ctx: Ctx, file: string | undefined, words: readonl
       return;
     }
     const reason = problems ?? (verdict.pass ? 'the checker did not cite every step' : verdict.reason);
+    delete run.accounts[file];
     updateStateLocked(ctx.root, ctx.dataDir, (state) => {
       const strikes = (state.strikes[file] ?? 0) + 1;
       run.notes[file] = [...(run.notes[file] ?? []), reason];

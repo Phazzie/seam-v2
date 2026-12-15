@@ -10,11 +10,14 @@ import { project } from '../helpers/project.ts';
 const p = project();
 
 describe('R51: .mts and .cts are code files', () => {
-  test.each(['a.mts', 'a.cts', 'src/deep/a.mts', 'src/a.d.cts', 'SRC/A.MTS', 'src/a.mts.'])('%s is code', (path) => {
+  test.each(['a.mts', 'a.cts', 'src/deep/a.mts', 'src/a.d.cts', 'SRC/A.MTS'])('%s is code', (path) => {
     expect(isCodeFile(path)).toBe(true);
   });
   test.each(['src/a.mts', 'src/a.cts', 'lib/x.d.mts'])('%s is app code to the classifier', (path) => {
     expect(classify(p.ctx, resolveReal(p.root, path))).toBe('app-code');
+  });
+  test.skipIf(process.platform !== 'win32')('src/a.mts. is code, because Windows ignores a trailing dot', () => {
+    expect(isCodeFile('src/a.mts.')).toBe(true);
   });
   test.each(['a.mt', 'a.ct', 'a.mtsx', 'a.cts.md', 'a.mts.json.txt'])('%s is not', (path) => {
     expect(isCodeFile(path)).toBe(false);

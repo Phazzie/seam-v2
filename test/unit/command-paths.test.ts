@@ -40,8 +40,9 @@ describe('a protected place named by an allowed command is refused, whatever the
     ['a file ref in git', () => 'HEAD:.seam/lock.json', /records/],
     ['an option value', () => '--output=.seam/x', /records/],
   ];
+  const places = WIN ? PLACES : PLACES.filter(([name]) => name !== 'whatever the letter case' && name !== 'with backslashes' && name !== "the owner's Claude plugins by ~ and backslashes");
   describe.each(TOOLS)('%s', (tool) => {
-    test.each(PLACES)('git diff -- %s', (_what, path, reason) => {
+    test.each(places)('git diff -- %s', (_what, path, reason) => {
       const refusal = whyNot(s, `git diff -- ${path()}`, { tool });
       expect(refusal).toMatch(TOUCH);
       expect(refusal).toMatch(reason);

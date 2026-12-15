@@ -39,10 +39,10 @@ export function resultsFromText(text: string): PromiseResult[] {
   return results;
 }
 
-/** Grade `text` of `path` against the lock, the code rules and the promise results. */
-export function gradeFile(path: string, text: string, lock: Lock, plan: Plan, results: readonly PromiseResult[]): Grade {
+/** Grade `text` of `path` against the lock, the code rules and the promise results. `lockKey` is the path the lock uses when it differs from the plan path. */
+export function gradeFile(path: string, text: string, lock: Lock, plan: Plan, results: readonly PromiseResult[], lockKey = path): Grade {
   const problems = [
-    ...checkAgainstLock(path, text, lock, plan).map((problem) => `${path} ${problem}`),
+    ...checkAgainstLock(lockKey, text, lock, plan).map((problem) => `${path} ${problem}`),
     ...codeRuleProblems(path, text).map((problem) => `${path} ${problem}`),
   ];
   const expected = findPlanned(plan, path)?.file.promises ?? [];

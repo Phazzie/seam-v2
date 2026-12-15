@@ -1,4 +1,5 @@
 // Looking up the plan's files without either side knowing about phases or the disk.
+import { posix } from 'node:path';
 import type { FilePlan, Plan, SeamPlan } from '../formats/plan.ts';
 
 /** One planned file and the seam it belongs to. */
@@ -19,17 +20,24 @@ export function findPlanned(plan: Plan, path: string): Planned | null {
 
 const EXT = /\.(tsx|ts|jsx|js|mjs|cjs)$/;
 
-/** Does the import specifier `spec` point at the planned file `path`? A relative import matches on the last two segments. */
-export function importsPath(spec: string, path: string): boolean {
-  const bare = path.replace(EXT, '');
-  const specBare = spec.replace(EXT, '');
-  const lastTwo = bare.split('/').slice(-2).join('/');
-  return specBare === bare || specBare.endsWith(`/${bare}`) || specBare === lastTwo || specBare.endsWith(`/${lastTwo}`);
+/**
+ * Does `spec`, written in `from`, point at the planned file `target`?
+ * A relative specifier is resolved from the importing file's directory. A bare specifier matches
+ * only when it is the target path itself.
+ */
+export function importsPath(from: string, spec: string, target: string): boolean {
+  const targetBare = target.replace(/\\/g, '/').replace(EXT, '');
+  const specNorm = spec.replace(/\\/g, '/').replace(EXT, '');
+  if (specNorm.startsWith('.')) {
+    const resolved = posix.normalize(posix.join(posix.dirname(from.replace(/\\/g, '/')), specNorm));
+    return resolved === targetBare || `${resolved}/index` === targetBare;
+  }
+  return specNorm === targetBare;
 }
 
 /** Planned files that import `path`, directly. */
 export function dependentsOf(plan: Plan, path: string): string[] {
-  return plannedFiles(plan).filter((item) => item.file.imports.some((spec) => importsPath(spec, path))).map((item) => item.file.path);
+  return plannedFiles(plan).filter((item) => item.file.imports.some((spec) => importsPath(item.file.path, spec, path))).map((item) => item.file.path);
 }
 
 /** How many planned files import `path`. A file many others need gets more tries before it is parked. */

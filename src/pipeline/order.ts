@@ -18,7 +18,7 @@ export function orderProblems(plan: Plan): string[] {
     const own = at.get(file.path);
     if (own === undefined) continue;
     for (const spec of file.imports) {
-      const dep = paths.find((path) => importsPath(spec, path));
+      const dep = paths.find((path) => importsPath(file.path, spec, path));
       const depAt = dep === undefined ? undefined : at.get(dep);
       if (dep !== undefined && depAt !== undefined && depAt >= own) {
         problems.push(`${file.path} is built before ${dep}, which it imports`);

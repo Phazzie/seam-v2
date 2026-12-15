@@ -40,7 +40,8 @@ describe('probes and fixtures', () => {
   });
 
   test('a saved answer becomes a module', () => {
-    expect(fixtureName('https://example.test/v1/prices')).toBe('prices');
+    expect(fixtureName('https://example.test/v1/prices')).toMatch(/^prices_[a-f0-9]{8}$/);
+    expect(fixtureName('https://example.test/users?role=admin')).not.toBe(fixtureName('https://example.test/users?role=customer'));
     expect(fixtureModule('prices', '{"n":1}')).toContain('export const prices =');
   });
 });

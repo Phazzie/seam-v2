@@ -24,7 +24,7 @@ function needs(plan: Plan, path: string): string[] {
   if (item === undefined) return [];
   const buildablePaths = new Set(buildable(plan).map((planned) => planned.file.path));
   return item.file.imports.flatMap((spec) => {
-    const dep = [...buildablePaths].find((candidate) => importsPath(spec, candidate));
+    const dep = [...buildablePaths].find((candidate) => importsPath(path, spec, candidate));
     return dep === undefined ? [] : [dep];
   });
 }

@@ -149,9 +149,9 @@ Files are built one at a time, in build order:
 2. It writes the code under each step. It can check its file for type errors as often as it
    likes.
 3. When it says it's done, the guard runs that file's tests. If one fails, the builder is told
-   which promise failed and what came out (never the test code), and tries again. It gets 5
-   test runs.
-4. The **describer** reads the code with comments removed and says what it does.
+   which promise failed and what came out (never the test code), and tries again. A file gets
+   two tries, or three when three or more other files import it.
+4. The **describer** reads a comment-stripped copy of the code and says what it does.
 5. The **checker** compares that with the plan and gives a verdict.
 6. A script marks the file done only if the tests passed, the frozen parts are untouched, and
    the checker agrees.
@@ -270,7 +270,7 @@ small practice app before the next one starts.
 
 | Stage | What it adds | Status |
 |---|---|---|
-| 1 | The guard, the cheat tests, the approval window, `seam report` | in the repo; the two Windows owner checks are still open |
+| 1 | The guard, the cheat tests, the approval window, `seam report` | in the repo. The guard also accepts Codex, Gemini CLI, and Grok terminal tool calls. The two Windows owner checks are still open |
 | 2 | Planning: survey, plan checker, skeleton writer, test checks, freeze page | scripts in the repo, covered by tests |
 | 3 | The build loop: builder, describer, checker, parking | scripts in the repo; a file gets 2 tries, or 3 when three or more files import it. An overnight Claude run was not done |
 | 4 | Probes, mocks, flips, cutover, the pull-request check | scripts in the repo. A mutating probe only runs from a real terminal. `seam pr` writes a page and does not call GitHub |

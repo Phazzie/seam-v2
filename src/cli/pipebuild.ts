@@ -11,10 +11,12 @@ import { updateStateLocked, withLock } from '../lib/store.ts';
 import { gradeFile, resultsFromText } from '../pipeline/grade.ts';
 import { findPlanned } from '../pipeline/planfiles.ts';
 import { builderPrompt, checkerPrompt, describerPrompt, makeToken } from '../pipeline/prompt.ts';
+import { reviewPath, withoutComments } from '../pipeline/strip.ts';
 import { skeletonText } from '../pipeline/skeleton.ts';
 import { nextAction, parkSet, triesFor } from '../pipeline/turn.ts';
 import type { Ctx } from '../types.ts';
 import { acceptLocked } from './accept.ts';
+import { destination } from './pipeplan.ts';
 import { readText } from './pipeio.ts';
 
 const RUN_PATH = '.seam/run.json';
@@ -31,10 +33,10 @@ export function keepRun(ctx: Ctx, run: Run, said: string): void {
 export function resetToSkeleton(ctx: Ctx, path: string): void {
   const planned = ctx.plan === null ? null : findPlanned(ctx.plan, path);
   if (planned === null) return;
-  const abs = join(ctx.root, path);
+  const abs = join(ctx.root, destination(ctx, path));
   mkdirSync(dirname(abs), { recursive: true });
   atomicWrite(abs, skeletonText(planned.seam.id, planned.file));
-  acceptLocked(ctx, path);
+  acceptLocked(ctx, destination(ctx, path));
 }
 
 /** Park `path` and everything that imports it, and reset `path` itself. Mutates `state` and `run`. */
@@ -44,6 +46,7 @@ export function parkFile(ctx: Ctx, state: SeamState, run: Run, path: string): vo
     if (!state.parked.includes(file)) state.parked.push(file);
     state.done = state.done.filter((done) => done !== file);
     run.tested = run.tested.filter((tested) => tested !== file);
+    delete run.accounts[file];
     const note = file === path ? 'parked after its tries were used' : `waiting on ${path}`;
     run.notes[file] = [...(run.notes[file] ?? []), note];
   }
@@ -57,7 +60,19 @@ export function offerNext(ctx: Ctx): string {
   if (ctx.plan === null || ctx.lock === null) throw new Error('The build has no plan or no lock.');
   const action = nextAction(ctx.plan, ctx.state, loadRun(ctx.root));
   if (action.kind === 'idle') return action.reason;
-  if (action.kind === 'describer') return `${describerPrompt(action.file)}\nWhen it answers, run: seam note ${action.file} <what it said>`;
+  if (action.kind === 'describer') {
+    const key = destination(ctx, action.file);
+    const text = readText(ctx.root, key);
+    if (text === null) throw new Error(`${action.file} is not on disk, so there is nothing to describe.`);
+    const review = reviewPath(action.file);
+    withLock(ctx.root, () => {
+      const abs = join(ctx.root, review);
+      mkdirSync(dirname(abs), { recursive: true });
+      atomicWrite(abs, withoutComments(action.file, text));
+      acceptLocked(ctx, review);
+    });
+    return `${describerPrompt(action.file, review)}\nWhen it answers, run: seam note ${action.file} <what it said>`;
+  }
   if (action.kind === 'checker') {
     const planned = findPlanned(ctx.plan, action.file);
     if (planned === null) throw new Error(`${action.file} is not in the plan.`);
@@ -97,9 +112,10 @@ export function gradeOffered(ctx: Ctx, resultLines: readonly string[]): string {
   if (ctx.plan === null || ctx.lock === null) throw new Error('There is nothing to grade until the plan is frozen.');
   const offered = ctx.state.turn.file ?? loadRun(ctx.root).offered;
   if (offered === null) throw new Error('No file is being built. Run seam next first.');
-  const text = readText(ctx.root, offered);
+  const key = destination(ctx, offered);
+  const text = readText(ctx.root, key);
   if (text === null) throw new Error(`${offered} is not on disk, so it cannot be graded.`);
-  const grade = gradeFile(offered, text, ctx.lock, ctx.plan, resultsFromText(resultLines.join('\n')));
+  const grade = gradeFile(offered, text, ctx.lock, ctx.plan, resultsFromText(resultLines.join('\n')), key);
   withLock(ctx.root, () => {
     const run = loadRun(ctx.root);
     if (grade.ok) {

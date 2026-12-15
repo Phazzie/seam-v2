@@ -100,6 +100,16 @@ approve anything. Approval is still the Seam Approve window.
 
 A file gets two tries, or three when three or more other files import it. After that it is parked, and so is anything waiting on it.
 
+## Claude, Codex, Gemini, and Grok
+
+The guard decides the same way for each of them. Claude Code loads `hooks/hooks.json`. The other three call `node dist/hook.mjs` from the snippets in `hosts/`:
+
+- Codex: `hosts/codex/hooks.json`. A patch that updates one file is checked as an edit of that file. A patch that names two files is refused.
+- Gemini CLI: `hosts/gemini/settings.json`. `write_file`, `replace`, `read_file`, `glob`, `grep_search`, `list_directory`, and `run_shell_command` are read as the guard's own tools.
+- Grok's terminal: `hosts/grok/seam.json`, with `failClosed` so a crash denies the call. Copy it to `.grok/hooks/seam.json` in the project.
+
+The ChatGPT, Gemini, and Grok websites do not call this program before an edit, so the guard cannot run there. A builder write still needs the app to send the agent id that `seam claim` recorded.
+
 ## When the guard blocks something
 
 The AI is told no, with a plain reason, before anything happens. For example, trying to write

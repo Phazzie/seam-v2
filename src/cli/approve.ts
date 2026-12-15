@@ -5,8 +5,8 @@
 import { join } from 'node:path';
 import { LOCK_PATH } from '../formats/lock.ts';
 import type { ApprovalRecord } from '../formats/state.ts';
-import { atomicWrite, removeFile } from '../lib/atomic.ts';
-import { liftedLock, unticked } from '../pipeline/cutover.ts';
+import { removeFile } from '../lib/atomic.ts';
+import { unticked } from '../pipeline/cutover.ts';
 import { flipBlock } from '../pipeline/flip.ts';
 import { listFiles, readText } from './pipeio.ts';
 import { writeLock } from '../lib/fingerprint.ts';
@@ -64,13 +64,9 @@ function apply(ctx: Ctx, pending: Pending, next: Phase, shown?: Record<string, s
     loadRecord(ctx); // a damaged record throws here, before anything changes: the freeze keeps the record's other entries, so it has to be readable (R83)
     writeLock(ctx.root, ctx.plan); // first: if a planned file is not there it throws, and nothing has changed
   }
-  if (kind === 'cutover' && ctx.plan !== null && ctx.lock !== null) {
-    const folder = ctx.plan.appRoot.replace(/\\/g, '/').replace(/\/$/, '');
-    if (folder !== '' && folder !== '.') {
-      atomicWrite(join(ctx.root, LOCK_PATH), `${JSON.stringify(liftedLock(ctx.lock, folder), null, 2)}\n`);
-      acceptLocked(ctx, LOCK_PATH);
-    }
-  }
+  // Cutover does not rewrite lock keys. The files and the plan paths have not moved, and CI looks
+  // the lock up by those paths. Stripping the app-folder prefix here makes that lookup miss.
+
   // An edit takes the owner's own changes to the protected files into the guard's record (and the lock), or its next check would
   // put them back and halt the run again, blaming the main AI (R77).
   let accepted: string[] = [];
