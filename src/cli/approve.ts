@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import { LOCK_PATH } from '../formats/lock.ts';
 import type { ApprovalRecord } from '../formats/state.ts';
 import { removeFile } from '../lib/atomic.ts';
+import { unticked } from '../pipeline/cutover.ts';
+import { flipBlock } from '../pipeline/flip.ts';
+import { listFiles, readText } from './pipeio.ts';
 import { writeLock } from '../lib/fingerprint.ts';
 import { logLine } from '../lib/log.ts';
 import { readState, updateStateLocked, withLock } from '../lib/store.ts';
@@ -34,6 +37,17 @@ const refused = (reason: string, retry = false): ApproveResult => ({ ok: false, 
 /** Why this request cannot be approved right now: the files are not as they were when it was asked for, or it does not fit the phase. Null if it can. */
 export function approveProblem(ctx: Ctx, pending: Pending, phase: Phase = ctx.state.phase): string | null {
   if (!sameFingerprints(fingerprintsFor(ctx, pending.kind), pending.fingerprints)) return STALE;
+  if (pending.kind === 'flips') {
+    if (ctx.plan === null) return 'there is no plan, so there is nothing to flip';
+    const block = flipBlock(ctx.plan, ctx.state, listFiles(ctx.root, 'tests/real'));
+    if (block !== null) return block;
+  }
+  if (pending.kind === 'cutover') {
+    const text = readText(ctx.root, 'CUTOVER.md');
+    if (text === null) return 'CUTOVER.md is missing';
+    const left = unticked(text);
+    if (left.length > 0) return `still unticked: ${left.join(', ')}`;
+  }
   const move = moveFor(pending.kind, phase);
   return move.ok ? null : move.why;
 }
@@ -50,6 +64,9 @@ function apply(ctx: Ctx, pending: Pending, next: Phase, shown?: Record<string, s
     loadRecord(ctx); // a damaged record throws here, before anything changes: the freeze keeps the record's other entries, so it has to be readable (R83)
     writeLock(ctx.root, ctx.plan); // first: if a planned file is not there it throws, and nothing has changed
   }
+  // Cutover does not rewrite lock keys. The files and the plan paths have not moved, and CI looks
+  // the lock up by those paths. Stripping the app-folder prefix here makes that lookup miss.
+
   // An edit takes the owner's own changes to the protected files into the guard's record (and the lock), or its next check would
   // put them back and halt the run again, blaming the main AI (R77).
   let accepted: string[] = [];

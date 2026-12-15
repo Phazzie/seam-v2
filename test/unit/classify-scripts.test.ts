@@ -10,9 +10,12 @@ import { project } from '../helpers/project.ts';
 const p = project();
 
 describe('R54: script and framework files are code files', () => {
-  test.each(['run.sh', 'scripts/setup.ps1', 'build.bat', 'x.cmd', 'tools/gen.py', 'src/App.vue', 'src/Card.svelte', 'src/pages/index.astro', 'SCRIPTS/RUN.SH', 'a.sh.'])(
+  test.each(['run.sh', 'scripts/setup.ps1', 'build.bat', 'x.cmd', 'tools/gen.py', 'src/App.vue', 'src/Card.svelte', 'src/pages/index.astro', 'SCRIPTS/RUN.SH'])(
     '%s is code', (path) => expect(isCodeFile(path)).toBe(true),
   );
+  test.skipIf(process.platform !== 'win32')('a.sh. is code, because Windows ignores a trailing dot', () => {
+    expect(isCodeFile('a.sh.')).toBe(true);
+  });
   test.each(['a.shx', 'a.pyc', 'a.sh.md', 'a.bat.txt', 'sh', 'a.vuex', 'a.astro.json.txt', 'notes.cmd.bak'])('%s is not', (path) => {
     expect(isCodeFile(path)).toBe(false);
   });

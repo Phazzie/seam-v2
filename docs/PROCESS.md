@@ -5,9 +5,10 @@ The full reasoning is in the design doc
 ([`docs/superpowers/specs/2026-11-25-seam-v2-design.md`](superpowers/specs/2026-11-25-seam-v2-design.md));
 this page is the guided tour.
 
-> **Status:** the design is approved. Stage 1 (the guard) is being built now. Some steps
-> below describe stages that don't exist yet. The [build stages](#build-stages) section at
-> the end says what's ready.
+> **Status:** the guard and the stage 2–4 scripts are in the repo. The scripts were proved
+> by tests that fill in the answers themselves. A live Claude session and the real approval
+> window were not part of that proof. The [build stages](#build-stages) section says what
+> each stage covers.
 
 ---
 
@@ -148,9 +149,9 @@ Files are built one at a time, in build order:
 2. It writes the code under each step. It can check its file for type errors as often as it
    likes.
 3. When it says it's done, the guard runs that file's tests. If one fails, the builder is told
-   which promise failed and what came out (never the test code), and tries again. It gets 5
-   test runs.
-4. The **describer** reads the code with comments removed and says what it does.
+   which promise failed and what came out (never the test code), and tries again. A file gets
+   two tries, or three when three or more other files import it.
+4. The **describer** reads a comment-stripped copy of the code and says what it does.
 5. The **checker** compares that with the plan and gives a verdict.
 6. A script marks the file done only if the tests passed, the frozen parts are untouched, and
    the checker agrees.
@@ -269,9 +270,9 @@ small practice app before the next one starts.
 
 | Stage | What it adds | Status |
 |---|---|---|
-| 1 | The guard, the cheat tests, the approval window, `seam report` | **building now** |
-| 2 | Planning: survey, plan checker, skeleton writer, test checks, freeze page | planned after stage 1's live checks |
-| 3 | The build loop: builder, describer, checker, parking, overnight runs | needs a second short design pass first |
-| 4 | Probes, mocks, flips, cutover, the GitHub check | needs a second short design pass first |
+| 1 | The guard, the cheat tests, the approval window, `seam report` | in the repo. The guard also accepts Codex, Gemini CLI, and Grok terminal tool calls. The two Windows owner checks are still open |
+| 2 | Planning: survey, plan checker, skeleton writer, test checks, freeze page | scripts in the repo, covered by tests |
+| 3 | The build loop: builder, describer, checker, parking | scripts in the repo; a file gets 2 tries, or 3 when three or more files import it. An overnight Claude run was not done |
+| 4 | Probes, mocks, flips, cutover, the pull-request check | scripts in the repo. A mutating probe only runs from a real terminal. `seam pr` writes a page and does not call GitHub |
 
-Progress is tracked in this repo's GitHub issues and the Stage 1 milestone.
+The describer and the checker are instructions `seam next` prints. The session passes their answer back with `seam note` and `seam verdict`. The script hashes the file it marks done. It does not start a model itself.

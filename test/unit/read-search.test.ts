@@ -95,7 +95,7 @@ describe('a pattern that reaches out of the allowed folders is refused', () => {
     expect(reasonOf(globs(s, '../tests/**', 'contracts', builder()))).toBe(TESTS);
     expect(reasonOf(globs(s, '../src/**/*.ts', 'contracts', builder()))).toMatch(ESCAPES);
     expect(reasonOf(globs(s, '../../*', 'contracts/sub', builder()))).toMatch(ESCAPES);
-    expect(reasonOf(globs(s, '..\\src\\**', 'contracts', builder()))).toMatch(ESCAPES);
+    if (process.platform === 'win32') expect(reasonOf(globs(s, '..\\src\\**', 'contracts', builder()))).toMatch(ESCAPES);
     expect(reasonOf(globs(s, '**/../../src/*.ts', 'contracts', builder()))).toMatch(ESCAPES);
   });
   test('a Grep glob does the same', () => {

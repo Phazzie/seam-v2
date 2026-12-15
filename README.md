@@ -8,10 +8,15 @@ locks the plan and the tests, and only then lets code be written, one file at a 
 AI never gets to say "it's approved" or "it's finished" on its own. You approve the few big
 steps, in a window the AI can't open.
 
-**What works today (stage 1, the guard):** the guard, the Seam Approve window, and
-`seam report`. The planning and building steps come in stages 2 to 4, so for now you can
-start a project, watch the guard hold the line, and approve a freeze, but not yet build a
-whole app with it.
+**What works today:** the guard, the Seam Approve window, `seam report`, and the scripts
+for planning, the build loop, probes, flips and cutover (`seam check-plan`, `seam skeleton`,
+`seam advance`, `seam next`, `seam grade`, `seam verdict`, `seam probe`, `seam cutover`,
+and the rest of that list). The guard is still the seatbelt. The scripts do the bookkeeping
+and never mark a file done because a model said so.
+
+What this repo's tests proved is the scripts, with the answers filled in by the test rather
+than by Claude. A live Claude session, the real Seam Approve window (a person typing the
+code), and an overnight run were not part of that proof.
 
 - **How it works, start to finish:** [docs/PROCESS.md](docs/PROCESS.md)
 - **What the stage 1 trial found, and what to try yourself:** [docs/stage-1-trial.md](docs/stage-1-trial.md)
@@ -83,6 +88,27 @@ Ask Claude to **"run `seam report`"** (or run it yourself) any time. It shows, i
 - whether something is waiting for your approval.
 
 Every block is also written, one line each, to `.seam/log.md`.
+
+## The planning and build commands
+
+These are for the main session. They move the project and record what happened. They do not
+approve anything. Approval is still the Seam Approve window.
+
+- `seam check-plan`, `seam skeleton`, `seam advance`, `seam check-tests`, `seam freeze-page` — planning, up to the freeze.
+- `seam next`, `seam claim`, `seam grade`, `seam note`, `seam verdict`, `seam resume` — one file at a time. `seam next` says who goes next and prints their instructions. `seam claim` is what lets that builder write.
+- `seam probe`, `seam mocks`, `seam flip-check`, `seam design-check`, `seam cutover`, `seam ci`, `seam add`, `seam commit`, `seam pr` — the later steps. `seam pr` writes `.seam/pr.md` and does not send it anywhere. A mutating probe only runs from a real terminal.
+
+A file gets two tries, or three when three or more other files import it. After that it is parked, and so is anything waiting on it.
+
+## Claude, Codex, Gemini, and Grok
+
+The guard decides the same way for each of them. Claude Code loads `hooks/hooks.json`. The other three call `node dist/hook.mjs` from the snippets in `hosts/`:
+
+- Codex: `hosts/codex/hooks.json`. A patch that updates one file is checked as an edit of that file. A patch that names two files is refused.
+- Gemini CLI: `hosts/gemini/settings.json`. `write_file`, `replace`, `read_file`, `glob`, `grep_search`, `list_directory`, and `run_shell_command` are read as the guard's own tools.
+- Grok's terminal: `hosts/grok/seam.json`, with `failClosed` so a crash denies the call. Copy it to `.grok/hooks/seam.json` in the project.
+
+The ChatGPT, Gemini, and Grok websites do not call this program before an edit, so the guard cannot run there. A builder write still needs the app to send the agent id that `seam claim` recorded.
 
 ## When the guard blocks something
 

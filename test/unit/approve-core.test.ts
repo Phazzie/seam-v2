@@ -69,12 +69,30 @@ describe('approveCore', () => {
     expect(stateOf(app)).toMatchObject({ phase: 'build', halted: null, approvals: [{ kind }] });
   });
 
-  test.each(['flips', 'cutover', 'reopen'] as const)('%s is recorded, and neither moves the phase nor clears a halt (that comes in a later stage)', async (kind) => {
+  test('reopen is recorded in the build phase, and neither moves the phase nor clears a halt', async () => {
     const app = await appIn('build');
     updateState(app.root, app.dataDir, (s) => ({ ...s, halted: 'because' }));
-    const code = requested(app, kind);
-    expect(approveCore({ typed: code }, ctxOf(app))).toMatchObject({ ok: true, kind, phase: 'build' });
-    expect(stateOf(app)).toMatchObject({ phase: 'build', halted: 'because', approvals: [{ kind }] });
+    const code = requested(app, 'reopen');
+    expect(approveCore({ typed: code }, ctxOf(app))).toMatchObject({ ok: true, kind: 'reopen', phase: 'build' });
+    expect(stateOf(app)).toMatchObject({ phase: 'build', halted: 'because', approvals: [{ kind: 'reopen' }] });
+  });
+
+  test('flips in the build phase are refused until every buildable file is done or parked', async () => {
+    const app = await appIn('build');
+    expect(() => requested(app, 'flips')).toThrow(/not done or parked/);
+  });
+
+  test('flips move build to flip once every buildable file is done, and a halt stays', async () => {
+    const app = await appIn('build');
+    updateState(app.root, app.dataDir, (s) => ({ ...s, halted: 'because', done: ['src/pricing/total.ts', 'src/greeting/Greeting.tsx'] }));
+    const code = requested(app, 'flips');
+    expect(approveCore({ typed: code }, ctxOf(app))).toMatchObject({ ok: true, kind: 'flips', phase: 'flip' });
+    expect(stateOf(app)).toMatchObject({ phase: 'flip', halted: 'because' });
+  });
+
+  test('cutover is refused in the build phase', async () => {
+    const app = await appIn('build');
+    expect(() => requested(app, 'cutover')).toThrow(/flip phase/);
   });
 
   test('a request is used once: approving again finds nothing waiting', async () => {

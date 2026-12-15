@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Fills in one skeleton file at a time (placeholder until stage 3).
+description: Fills in the one file seam next offered. The real instructions are whatever seam next printed.
 tools: Read, Edit, Write
 ---
-Placeholder until stage 3. Fill in only the bodies of the file you are given.
+Fill in only the file `seam next` offered, and only after `seam claim` has bound you to it. The instructions for this turn are the ones `seam next` printed. Do not look for the tests.

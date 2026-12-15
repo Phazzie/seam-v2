@@ -1,7 +1,11 @@
 // What the owner is shown before approving, in plain words (stage 1: the phase, the counts and the fingerprinted files;
 // stage 2 adds the full freeze page). It is written when the request is made and kept in `.seam/pending.json`, so what
 // the owner reads in the window is exactly what was asked for. The code is not part of it: the window shows that apart.
+import { parsePlan } from '../formats/plan.ts';
+import { weakened } from '../pipeline/reopen.ts';
 import type { Ctx } from '../types.ts';
+import { readJson } from './pipeio.ts';
+import { showFreezePage } from './pipeplan.ts';
 import { KIND_WORDS } from './moves.ts';
 import type { Kind } from './moves.ts';
 import { PHASE_WORDS } from './phases.ts';
@@ -33,6 +37,14 @@ export function summaryOf(ctx: Ctx, kind: Kind, fingerprints: Record<string, str
     lines.push('There is no plan yet.');
   }
   if (kind === 'edit') return [...lines, ...EDIT_NOTE].join('\n');
+  if (kind === 'freeze' && ctx.plan !== null) lines.push(showFreezePage(ctx));
+  if (kind === 'reopen' && ctx.plan !== null) {
+    const raw = readJson(ctx.root, 'plan/plan.next.json');
+    if (raw !== null) {
+      const lost = weakened(ctx.plan, parsePlan(raw, 'plan/plan.next.json'));
+      lines.push(lost.length === 0 ? 'Nothing in the plan gets weaker.' : `This would weaken the plan:\n${lost.map((line) => `  ${line}`).join('\n')}`);
+    }
+  }
   if (kind === 'park') lines.push(ctx.state.parked.length === 0 ? 'No files are parked.' : `Parked files: ${ctx.state.parked.join(', ')}.`);
   const named = Object.keys(fingerprints);
   if (named.length > 0) {

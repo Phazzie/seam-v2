@@ -8,19 +8,23 @@
 import { currentEnv, guardEnvVars, readGuardEnv } from './config/env.ts';
 import { raceDeadline } from './guard/deadline.ts';
 import { internalError, refusal, TOOK_TOO_LONG } from './guard/output.ts';
-import type { HookEvent } from './guard/output.ts';
+import type { HookEvent, HookOutput } from './guard/output.ts';
 import { makePrinter } from './guard/printer.ts';
 import { prepare, sniffEvent } from './guard/request.ts';
 import { supervise } from './guard/supervisor.ts';
+import { encodeForHost, normalizeRequest } from './hosts/translate.ts';
+import type { Host } from './hosts/translate.ts';
 
 const started = Date.now();
 const received: Buffer[] = [];
 let knownEvent: HookEvent | null = null;
+let host: Host = 'claude';
 
 /** The event of the request being handled: as parsed once it has been, until then as far as the text so far says. */
 const eventNow = (): HookEvent => knownEvent ?? sniffEvent(Buffer.concat(received).toString('utf8'));
 
-const { finish } = makePrinter({ stdout: process.stdout, stderr: process.stderr, exit: (code) => process.exit(code) }, eventNow);
+const printer = makePrinter({ stdout: process.stdout, stderr: process.stderr, exit: (code) => process.exit(code) }, eventNow);
+const finish = (out: HookOutput): void => printer.finish(encodeForHost(host, out));
 
 async function readStdin(): Promise<string> {
   for await (const chunk of process.stdin) received.push(Buffer.from(chunk));
@@ -41,12 +45,16 @@ async function main(): Promise<void> {
   const guard = readGuardEnv(env);
   const raw = await raceDeadline<string | null>(readStdin, guard.timeoutMs, () => null);
   if (raw === null) return finish(refusal(eventNow(), TOOK_TOO_LONG));
-  const ready = prepare(raw);
+  const turned = normalizeRequest(raw, env);
+  host = turned.host;
+  if (turned.event !== null) knownEvent = turned.event;
+  if (turned.deny !== undefined) return finish(refusal(turned.event ?? 'PreToolUse', turned.deny));
+  const ready = prepare(turned.raw);
   if ('done' in ready) return finish(ready.done);
   knownEvent = ready.event;
   const workerUrl = new URL('./hook-worker.mjs', import.meta.url);
   const timeoutMs = Math.max(1, guard.timeoutMs - (Date.now() - started));
-  finish(await supervise({ workerUrl, raw, env: guardEnvVars(env), input: ready.input, event: ready.event, timeoutMs }));
+  finish(await supervise({ workerUrl, raw: turned.raw, env: guardEnvVars(env), input: ready.input, event: ready.event, timeoutMs }));
 }
 
 main().catch((err: unknown) => finish(refusal(eventNow(), internalError(err))));

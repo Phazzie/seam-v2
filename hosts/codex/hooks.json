@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|apply_patch|Edit|Write|Read|Glob|Grep",
+        "hooks": [{ "type": "command", "command": "node dist/hook.mjs", "timeout": 30 }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [{ "type": "command", "command": "node dist/hook.mjs", "timeout": 30 }]
+      }
+    ]
+  }
+}

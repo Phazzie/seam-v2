@@ -2,6 +2,7 @@
 // None of them uses the phrase the guard's own failures carry ("blocked to be safe", Ruling R16): these are rules
 // being applied.
 import type { PathClass } from '../lib/paths.ts';
+import { PIPE_COMMANDS } from '../pipeline/commands.ts';
 import { PROTECTED } from './writewhy.ts';
 
 export const NOT_MAIN = 'only the main AI may run commands';
@@ -27,7 +28,7 @@ export const WILDCARD = "wildcards (* ? [) are not allowed in a command's words;
 export const TESTS_NOT_HERE = 'tests run through the seam scripts in this phase';
 
 /** The commands that are on the list, for the message that says one is not. */
-const THE_LIST = 'seam report, seam status, seam request, seam init, seam install-shortcut, seam help';
+const THE_LIST = `seam report, seam status, seam request, seam init, seam install-shortcut, seam help, ${PIPE_COMMANDS.map((command) => `seam ${command}`).join(', ')}`;
 
 export function protectedPlace(token: string, cls: PathClass): string {
   return `a command may not touch ${token}: ${PROTECTED[cls] ?? 'it is protected'}`;

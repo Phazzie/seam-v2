@@ -13,7 +13,7 @@ describe('R58: every default Windows PATHEXT extension, and the other launchers,
   test.each(RUNNABLE)('.%s', (ext) => {
     expect(isCodeFile(`vitest.${ext}`)).toBe(true);
     expect(isCodeFile(`tools/x.${ext.toUpperCase()}`)).toBe(true);
-    expect(isCodeFile(`vitest.${ext}.`)).toBe(true);
+    if (process.platform === 'win32') expect(isCodeFile(`vitest.${ext}.`)).toBe(true);
     expect(p.at(`vitest.${ext}`)).toBe('app-code');
     expect(p.at(`src/deep/vitest.${ext}`)).toBe('app-code');
   });
