@@ -83,6 +83,32 @@ describe('host translation', () => {
     expect(turned.deny).toMatch(/one file at a time/);
   });
 
+  test('Cursor calls the shell tool Shell, and a blank cwd comes from the workspace', () => {
+    const raw = JSON.stringify({
+      hook_event_name: 'preToolUse', cwd: '', workspace_roots: ['/work'], tool_name: 'Shell', tool_input: { command: 'npm test' },
+    });
+    const turned = normalizeRequest(raw);
+    expect(turned.host).toBe('cursor');
+    expect(turned.event).toBe('PreToolUse');
+    expect(JSON.parse(turned.raw)).toMatchObject({ hook_event_name: 'PreToolUse', cwd: '/work', tool_name: 'Bash', tool_input: { command: 'npm test' } });
+    expect(JSON.parse(encodeForHost('cursor', refusal('PreToolUse', 'not your turn')).stdout)).toEqual({
+      permission: 'deny', user_message: 'not your turn', agent_message: 'not your turn',
+    });
+  });
+
+  test('a Cursor shell event with no project is refused', () => {
+    const turned = normalizeRequest(JSON.stringify({ hook_event_name: 'beforeShellExecution', command: 'git status', cwd: '' }));
+    expect(turned.host).toBe('cursor');
+    expect(turned.deny).toMatch(/which project/);
+  });
+
+  test('a Cursor write uses path and contents as the file and its text', () => {
+    const raw = JSON.stringify({
+      hook_event_name: 'preToolUse', cwd: '/work', tool_name: 'Write', tool_input: { path: 'src/a.ts', contents: 'x' },
+    });
+    expect(JSON.parse(normalizeRequest(raw).raw).tool_input).toMatchObject({ file_path: 'src/a.ts', content: 'x' });
+  });
+
   test('a shell command keeps its command text', () => {
     const raw = JSON.stringify({
       hook_event_name: 'BeforeTool', cwd: '/app', tool_name: 'run_shell_command', tool_input: { command: 'npm test' },

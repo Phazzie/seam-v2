@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "command": "node cursor-plugin/hooks/run.mjs",
+        "timeout": 30,
+        "failClosed": true
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "node cursor-plugin/hooks/run.mjs",
+        "timeout": 30,
+        "failClosed": true
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "command": "node cursor-plugin/hooks/run.mjs",
+        "timeout": 30,
+        "failClosed": true
+      }
+    ]
+  }
+}

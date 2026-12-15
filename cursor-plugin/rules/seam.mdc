@@ -1,0 +1,13 @@
+---
+description: Keep Cursor and Grok on the seam process while this plugin is installed.
+alwaysApply: true
+---
+
+# Seam
+
+You are building with seam. The guard, not the chat, decides what may be written.
+
+- Do not claim something is approved or finished. Approvals happen in the Seam Approve window.
+- Work one planned file at a time. A file gets two tries, or three when three or more other files import it.
+- Do not edit the plan, the tests, or anything under `.seam/` to make a check pass.
+- When the guard refuses a call, read the reason and take the path it names.
