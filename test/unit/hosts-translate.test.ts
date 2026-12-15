@@ -102,6 +102,21 @@ describe('host translation', () => {
     expect(turned.deny).toMatch(/which project/);
   });
 
+  test('a Cursor shell runs in working_directory, not the parent cwd', () => {
+    const raw = JSON.stringify({
+      hook_event_name: 'preToolUse', cwd: '/outside', tool_name: 'Shell',
+      tool_input: { command: 'rm -rf src', working_directory: '/work/seam-app' },
+    });
+    expect(JSON.parse(normalizeRequest(raw).raw)).toMatchObject({ cwd: '/work/seam-app', tool_name: 'Bash' });
+  });
+
+  test('a Cursor delete is refused instead of being treated as an empty write', () => {
+    const turned = normalizeRequest(JSON.stringify({
+      hook_event_name: 'preToolUse', cwd: '/work', tool_name: 'Delete', tool_input: { path: 'plan/notes.md' },
+    }));
+    expect(turned.deny).toMatch(/deleting a file/);
+  });
+
   test('a Cursor write uses path and contents as the file and its text', () => {
     const raw = JSON.stringify({
       hook_event_name: 'preToolUse', cwd: '/work', tool_name: 'Write', tool_input: { path: 'src/a.ts', contents: 'x' },

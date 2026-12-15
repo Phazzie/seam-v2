@@ -1,9 +1,9 @@
-// Finds the built guard and runs it with this process's stdin and stdout.
-// The plugin can sit inside the seam repo, or next to a copy of dist/.
+// Finds the built guard, tells it where the plugin and its data live, and runs it.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { guardEnv, pluginRootOf } from '../../src/hosts/launch.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -24,13 +24,24 @@ function findHook() {
   return null;
 }
 
+async function readStdin() {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks);
+}
+
 const hook = findHook();
+const raw = await readStdin();
 if (hook === null) {
   process.stderr.write('seam guard could not find dist/hook.mjs, so it was blocked to be safe\n');
   process.exit(2);
 }
 
-const child = spawn(process.execPath, [hook], { stdio: 'inherit' });
+const child = spawn(process.execPath, [hook], {
+  env: guardEnv(raw.toString('utf8'), pluginRootOf(hook), process.env),
+  stdio: ['pipe', 'inherit', 'inherit'],
+});
+child.stdin.end(raw);
 child.on('exit', (code, signal) => {
   if (signal !== null) process.exit(2);
   process.exit(code ?? 2);

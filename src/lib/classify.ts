@@ -131,7 +131,8 @@ export function protectedClass(ctx: Ctx, places: Places, p: string, inRepo: stri
   const plan = ctx.plan;
 
   if (first(inRepo) === '.seam') return 'seam-records';
-  if (hasFirst(views, '.claude') || INSTRUCTIONS.test(basename(inRepo))) return 'claude-config';
+  // .cursor, .gemini and .grok hold the hook files that keep this guard on. They are protected before gitignore, the same way .claude is.
+  if (hasFirst(views, '.claude') || hasFirst(views, '.cursor') || hasFirst(views, '.gemini') || hasFirst(views, '.grok') || INSTRUCTIONS.test(basename(inRepo))) return 'claude-config';
   if (first(inRepo) === 'plan') return 'plan';
   if (old !== null) {
     // The new app may live inside the old tree (old app at the repo root, new one in seam-app/).

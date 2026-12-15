@@ -24,7 +24,6 @@ const TOOLS: Record<string, string> = {
   run_terminal_cmd: 'Bash',
   Shell: 'Bash',
   StrReplace: 'Edit',
-  Delete: 'Write',
 };
 
 const EVENTS: Record<string, string> = {
@@ -96,12 +95,20 @@ function argumentsOf(tool: string, input: Record<string, unknown>): Record<strin
     next.pattern = '*';
   }
   if (tool === 'run_shell_command' && typeof next.command !== 'string' && typeof next.cmd === 'string') next.command = next.cmd;
-  if (tool === 'Delete') next.content = '';
-  if ((tool === 'Write' || tool === 'write_file' || tool === 'Delete' || tool === 'StrReplace' || tool === 'Edit' || tool === 'Read') && typeof next.file_path !== 'string' && typeof next.path === 'string') {
+  if ((tool === 'Write' || tool === 'write_file' || tool === 'StrReplace' || tool === 'Edit' || tool === 'Read') && typeof next.file_path !== 'string' && typeof next.path === 'string') {
     next.file_path = next.path;
   }
   if ((tool === 'Write' || tool === 'write_file') && typeof next.content !== 'string' && typeof next.contents === 'string') next.content = next.contents;
   return next;
+}
+
+/** Where a Cursor shell command actually runs, when the payload names it apart from cwd. */
+function shellWorkdir(body: Record<string, unknown>): string | undefined {
+  const input = isRecord(body.tool_input) ? body.tool_input : null;
+  const named = input !== null && typeof input.working_directory === 'string' ? input.working_directory : undefined;
+  const top = typeof body.working_directory === 'string' ? body.working_directory : undefined;
+  const dir = named !== undefined && named !== '' ? named : top;
+  return dir !== undefined && dir !== '' ? dir : undefined;
 }
 
 /** A directory Cursor named, when the call itself left cwd blank. */
@@ -142,20 +149,24 @@ export function normalizeRequest(raw: string, env: Readonly<Record<string, strin
   const event = eventOf(body.hook_event_name);
   if (EVENTS[incoming] !== undefined) body.hook_event_name = EVENTS[incoming];
   if (host === 'cursor') {
+    const workdir = shellWorkdir(body);
     if (typeof body.cwd !== 'string' || body.cwd === '') {
-      const dir = cursorDir(body, env);
+      const dir = workdir ?? cursorDir(body, env);
       if (dir === undefined) return { host, raw, event: event ?? 'PreToolUse', deny: 'seam guard could not tell which project this call is in, so it was blocked to be safe' };
       body.cwd = dir;
-    }
+    } else if (workdir !== undefined) body.cwd = workdir;
     if (incoming === 'beforeShellExecution' && typeof body.command === 'string') {
       body.tool_name = 'Bash';
-      body.tool_input = { command: body.command };
+      body.tool_input = { command: body.command, ...(workdir === undefined ? {} : { working_directory: workdir }) };
     } else if (incoming === 'beforeReadFile' && typeof body.file_path === 'string') {
       body.tool_name = 'Read';
       body.tool_input = { file_path: body.file_path };
     }
   }
   const tool = typeof body.tool_name === 'string' ? body.tool_name : '';
+  if (host === 'cursor' && tool === 'Delete') {
+    return { host, raw, event: event ?? 'PreToolUse', deny: 'deleting a file is not a change the guard can check, so it was blocked' };
+  }
   const input = isRecord(body.tool_input) ? argumentsOf(tool, body.tool_input) : {};
   if (tool === 'apply_patch') {
     const command = typeof input.command === 'string' ? input.command : '';
