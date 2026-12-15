@@ -1,7 +1,7 @@
 // Where a `seam` command is run: which project, where its data folder is, where the plugin is. The CLI is not a hook,
 // so it does not get CLAUDE_PLUGIN_DATA; `seam init` writes the data folder into `.seam/env.json` and every later
 // command reads it from there (SEAM_DATA_DIR beats it, for a test).
-import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ENV_PATH, loadEnv } from '../formats/env.ts';
 import type { SeamEnv } from '../formats/env.ts';
@@ -48,11 +48,8 @@ export function whereAmI(cwd: string, env: CliEnv, pluginRoot: string): Where {
  */
 export function dataDirForInit(env: CliEnv, pluginRoot: string): string {
   const dir = env.dataDir ?? env.pluginData ?? claudeDataDir(pluginRoot, env.claudeDir);
-  if (dir !== null) return dir;
-  // Cursor and Gemini do not hand over Claude's data folder. The same folder the hook runner uses.
-  const made = join(pluginRoot, '.seam-data');
-  mkdirSync(made, { recursive: true });
-  return made;
+  if (dir === null) throw new Error("seam doesn't know where the plugin keeps its data. Run it in a Claude Code session started with the plugin loaded, or set SEAM_DATA_DIR to the plugin's data folder (Claude Code keeps it under .claude/plugins/data/), and run seam init again.");
+  return dir;
 }
 
 /** The context the guard modules take, read from what the project holds on disk. Throws if the state, plan or lock cannot be read. */
