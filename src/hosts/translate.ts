@@ -1,7 +1,5 @@
-// Each coding app sends a different JSON shape. This turns that shape into the one the guard
-// already decides, and turns the guard's refusal back into the shape that app obeys.
-// Claude and Codex share the permissionDecision denial. Gemini and Grok want decision/reason.
-// Cursor (including Grok in Cursor) wants permission/deny, and it calls the shell tool Shell.
+// Each app's JSON becomes the guard's shape, and a refusal goes back in that app's shape.
+// Claude and Codex use permissionDecision. Gemini and Grok use decision/reason. Cursor uses permission/deny.
 import type { HookEvent, HookOutput } from '../guard/output.ts';
 
 export type Host = 'claude' | 'codex' | 'gemini' | 'grok' | 'cursor';
@@ -102,21 +100,18 @@ function argumentsOf(tool: string, input: Record<string, unknown>): Record<strin
   return next;
 }
 
-/** Where a Cursor shell command actually runs, when the payload names it apart from cwd. */
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
+
+/** Where a Cursor shell command runs, when that is named apart from cwd. */
 function shellWorkdir(body: Record<string, unknown>): string | undefined {
   const input = isRecord(body.tool_input) ? body.tool_input : null;
-  const named = input !== null && typeof input.working_directory === 'string' ? input.working_directory : undefined;
-  const top = typeof body.working_directory === 'string' ? body.working_directory : undefined;
-  const dir = named !== undefined && named !== '' ? named : top;
-  return dir !== undefined && dir !== '' ? dir : undefined;
+  return text(input?.working_directory) ?? text(body.working_directory);
 }
 
 /** A directory Cursor named, when the call itself left cwd blank. */
 function cursorDir(body: Record<string, unknown>, env: Readonly<Record<string, string | undefined>>): string | undefined {
   const roots = Array.isArray(body.workspace_roots) ? body.workspace_roots : [];
-  const root = roots.find((item): item is string => typeof item === 'string' && item !== '');
-  if (root !== undefined) return root;
-  return env.CURSOR_PROJECT_DIR !== undefined && env.CURSOR_PROJECT_DIR !== '' ? env.CURSOR_PROJECT_DIR : undefined;
+  return roots.find((item): item is string => text(item) !== undefined) ?? text(env.CURSOR_PROJECT_DIR);
 }
 
 function eventOf(name: unknown): HookEvent | null {
@@ -126,10 +121,7 @@ function eventOf(name: unknown): HookEvent | null {
   return null;
 }
 
-/**
- * Rewrite `raw` into the guard's JSON. A call that is not JSON is returned unchanged, so the
- * guard's own "could not read" refusal still applies. A patch that names several files is denied.
- */
+/** Rewrite `raw` into the guard's JSON. Unreadable JSON is left as-is. A patch of several files is denied. */
 export function normalizeRequest(raw: string, env: Readonly<Record<string, string | undefined>> = {}): Normalized {
   const host = hostOf(raw, env);
   let value: unknown;
@@ -185,15 +177,12 @@ function reasonOf(stdout: string): string | undefined {
   try {
     const parsed: unknown = JSON.parse(stdout);
     if (!isRecord(parsed)) return undefined;
-    if (typeof parsed.reason === 'string' && parsed.reason !== '') return parsed.reason;
+    if (text(parsed.reason) !== undefined) return text(parsed.reason);
     const specific = isRecord(parsed.hookSpecificOutput) ? parsed.hookSpecificOutput : null;
-    if (specific !== null && typeof specific.permissionDecisionReason === 'string' && specific.permissionDecisionReason !== '') {
-      return specific.permissionDecisionReason;
-    }
+    return specific === null ? undefined : text(specific.permissionDecisionReason);
   } catch {
     return undefined;
   }
-  return undefined;
 }
 
 /** The guard's answer, in the shape `host` blocks on. Claude and Codex already use that shape. */
