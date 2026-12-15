@@ -80,6 +80,15 @@ describe('only a .gitignore inside the project counts', () => {
   });
 });
 
+describe('hook settings stay protected even when git ignores them', () => {
+  test.each(['.cursor/hooks.json', '.gemini/settings.json', '.grok/hooks/seam.json'])('%s is claude-config', (relPath) => {
+    const p = project();
+    put(p.root, '.gitignore', '.cursor/\n.gemini/\n.grok/\n');
+    put(p.root, relPath, '{}\n');
+    expect(p.at(relPath)).toBe('claude-config');
+  });
+});
+
 describe('a relative ctx.root is resolved once', () => {
   test('classify gives the same answers as with the absolute root', () => {
     const p = project();

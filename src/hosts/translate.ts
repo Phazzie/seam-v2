@@ -1,9 +1,9 @@
-// Each coding app sends a different JSON shape. This turns that shape into the one the guard
-// already decides, and turns the guard's refusal back into the shape that app obeys.
-// Claude and Codex share the permissionDecision denial. Gemini and Grok want decision/reason.
+// Each app's JSON becomes the guard's shape, and a refusal goes back in that app's shape.
+// Claude and Codex use permissionDecision. Gemini and Grok use decision/reason. Cursor uses permission/deny.
 import type { HookEvent, HookOutput } from '../guard/output.ts';
+import { applyCursor } from './cursorplace.ts';
 
-export type Host = 'claude' | 'codex' | 'gemini' | 'grok';
+export type Host = 'claude' | 'codex' | 'gemini' | 'grok' | 'cursor';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -21,12 +21,23 @@ const TOOLS: Record<string, string> = {
   bash: 'Bash',
   execute_command: 'Bash',
   run_terminal_cmd: 'Bash',
+  Shell: 'Bash',
+  StrReplace: 'Edit',
 };
 
 const EVENTS: Record<string, string> = {
   BeforeTool: 'PreToolUse',
   AfterTool: 'PostToolUse',
+  preToolUse: 'PreToolUse',
+  postToolUse: 'PostToolUse',
+  postToolUseFailure: 'PostToolUse',
+  beforeShellExecution: 'PreToolUse',
+  beforeReadFile: 'PreToolUse',
+  afterFileEdit: 'PostToolUse',
+  afterShellExecution: 'PostToolUse',
 };
+
+const CURSOR_EVENT = /"hook_event_name"\s*:\s*"(?:preToolUse|postToolUse(?:Failure)?|beforeShellExecution|beforeReadFile|afterFileEdit|afterShellExecution)"/;
 
 export interface Normalized {
   host: Host;
@@ -39,9 +50,11 @@ export interface Normalized {
 
 /** Which app sent this call, from its environment and, failing that, from the JSON. */
 export function hostOf(raw: string, env: Readonly<Record<string, string | undefined>>): Host {
+  if (CURSOR_EVENT.test(raw)) return 'cursor';
   if (env.GROK_HOOK_EVENT !== undefined || env.GROK_SESSION_ID !== undefined) return 'grok';
   if (env.GEMINI_PROJECT_DIR !== undefined) return 'gemini';
   if (/"hook_event_name"\s*:\s*"(?:Before|After)Tool"/.test(raw)) return 'gemini';
+  if (env.CURSOR_PROJECT_DIR !== undefined) return 'cursor';
   if (/"hookEventName"/.test(raw) || /"toolName"/.test(raw)) return 'grok';
   if (/"tool_name"\s*:\s*"apply_patch"/.test(raw) || env.CODEX_SANDBOX !== undefined) return 'codex';
   return 'claude';
@@ -82,8 +95,14 @@ function argumentsOf(tool: string, input: Record<string, unknown>): Record<strin
     next.pattern = '*';
   }
   if (tool === 'run_shell_command' && typeof next.command !== 'string' && typeof next.cmd === 'string') next.command = next.cmd;
+  if ((tool === 'Write' || tool === 'write_file' || tool === 'StrReplace' || tool === 'Edit' || tool === 'Read') && typeof next.file_path !== 'string' && typeof next.path === 'string') {
+    next.file_path = next.path;
+  }
+  if ((tool === 'Write' || tool === 'write_file') && typeof next.content !== 'string' && typeof next.contents === 'string') next.content = next.contents;
   return next;
 }
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
 
 function eventOf(name: unknown): HookEvent | null {
   const text = typeof name === 'string' ? (EVENTS[name] ?? name) : '';
@@ -92,10 +111,7 @@ function eventOf(name: unknown): HookEvent | null {
   return null;
 }
 
-/**
- * Rewrite `raw` into the guard's JSON. A call that is not JSON is returned unchanged, so the
- * guard's own "could not read" refusal still applies. A patch that names several files is denied.
- */
+/** Rewrite `raw` into the guard's JSON. Unreadable JSON is left as-is. A patch of several files is denied. */
 export function normalizeRequest(raw: string, env: Readonly<Record<string, string | undefined>> = {}): Normalized {
   const host = hostOf(raw, env);
   let value: unknown;
@@ -111,8 +127,13 @@ export function normalizeRequest(raw: string, env: Readonly<Record<string, strin
   if (body.tool_input === undefined && isRecord(body.toolInput)) body.tool_input = body.toolInput;
   if (typeof body.session_id !== 'string' && typeof body.sessionId === 'string') body.session_id = body.sessionId;
   if (typeof body.cwd !== 'string' && typeof body.workspaceRoot === 'string') body.cwd = body.workspaceRoot;
+  const incoming = typeof body.hook_event_name === 'string' ? body.hook_event_name : '';
   const event = eventOf(body.hook_event_name);
-  if (typeof body.hook_event_name === 'string' && EVENTS[body.hook_event_name] !== undefined) body.hook_event_name = EVENTS[body.hook_event_name];
+  if (EVENTS[incoming] !== undefined) body.hook_event_name = EVENTS[incoming];
+  if (host === 'cursor') {
+    const deny = applyCursor(body, incoming, env);
+    if (deny !== undefined) return { host, raw, event: event ?? 'PreToolUse', deny };
+  }
   const tool = typeof body.tool_name === 'string' ? body.tool_name : '';
   const input = isRecord(body.tool_input) ? argumentsOf(tool, body.tool_input) : {};
   if (tool === 'apply_patch') {
@@ -128,22 +149,26 @@ export function normalizeRequest(raw: string, env: Readonly<Record<string, strin
   return { host, raw: JSON.stringify(body), event };
 }
 
+function reasonOf(stdout: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(stdout);
+    if (!isRecord(parsed)) return undefined;
+    if (text(parsed.reason) !== undefined) return text(parsed.reason);
+    const specific = isRecord(parsed.hookSpecificOutput) ? parsed.hookSpecificOutput : null;
+    return specific === null ? undefined : text(specific.permissionDecisionReason);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The guard's answer, in the shape `host` blocks on. Claude and Codex already use that shape. */
 export function encodeForHost(host: Host, out: HookOutput): HookOutput {
-  if (host !== 'gemini' && host !== 'grok') return out;
+  if (host !== 'gemini' && host !== 'grok' && host !== 'cursor') return out;
   if (out.stdout === '') return out;
-  try {
-    const parsed: unknown = JSON.parse(out.stdout);
-    if (!isRecord(parsed)) return out;
-    const specific = isRecord(parsed.hookSpecificOutput) ? parsed.hookSpecificOutput : null;
-    const reason = typeof parsed.reason === 'string'
-      ? parsed.reason
-      : specific !== null && typeof specific.permissionDecisionReason === 'string'
-        ? specific.permissionDecisionReason
-        : '';
-    if (reason === '') return out;
-    return { ...out, stdout: JSON.stringify({ decision: 'deny', reason }) };
-  } catch {
-    return out;
-  }
+  const reason = reasonOf(out.stdout);
+  if (reason === undefined) return out;
+  const stdout = host === 'cursor'
+    ? JSON.stringify({ permission: 'deny', user_message: reason, agent_message: reason })
+    : JSON.stringify({ decision: 'deny', reason });
+  return { ...out, stdout };
 }

@@ -6,7 +6,7 @@ import type { Phase, Role } from '../types.ts';
 /** Places no role may write, by kind of path (a checker's verdict file is the one exception). */
 export const PROTECTED: Partial<Record<PathClass, string>> = {
   'seam-records': 'the seam records (.seam) are written only by the seam scripts',
-  'claude-config': 'Claude settings and instructions (.claude/, CLAUDE.md, AGENTS.md) are protected; only the owner changes them',
+  'claude-config': 'Claude, Cursor, Gemini and Grok settings (.claude/, .cursor/, .gemini/, .grok/, CLAUDE.md, AGENTS.md) are protected; only the owner changes them',
   'user-claude-config': "the owner's Claude settings and plugins are protected; only the owner changes them",
   plugin: "the plugin's own files are protected",
   'data-dir': "the plugin's data folder is protected; it holds the guard's own records",

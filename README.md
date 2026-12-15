@@ -105,8 +105,8 @@ A file gets two tries, or three when three or more other files import it. After 
 The guard decides the same way for each of them. Claude Code loads `hooks/hooks.json`. The other three call `node dist/hook.mjs` from the snippets in `hosts/`:
 
 - Codex: `hosts/codex/hooks.json`. A patch that updates one file is checked as an edit of that file. A patch that names two files is refused.
-- Gemini CLI: `hosts/gemini/settings.json`. `write_file`, `replace`, `read_file`, `glob`, `grep_search`, `list_directory`, and `run_shell_command` are read as the guard's own tools.
-- Grok's terminal: `hosts/grok/seam.json`, with `failClosed` so a crash denies the call. Copy it to `.grok/hooks/seam.json` in the project.
+- Gemini Code: `gemini-plugin/`. Copy `settings.json` into `.gemini/settings.json`. `write_file`, `replace`, `read_file`, `glob`, `grep_search`, `list_directory`, and `run_shell_command` are read as the guard's own tools. A denial is `decision` and `reason`.
+- Grok in Cursor: `cursor-plugin/`. Cursor renames the shell tool to `Shell` and blocks on `permission: deny`. Copy `hosts/cursor/hooks.json` to the project's `.cursor/hooks.json` as well, so a crash denies the call. Grok's own terminal, outside Cursor, still uses `hosts/grok/seam.json` copied to `.grok/hooks/seam.json`.
 
 The ChatGPT, Gemini, and Grok websites do not call this program before an edit, so the guard cannot run there. A builder write still needs the app to send the agent id that `seam claim` recorded.
 
