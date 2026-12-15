@@ -1,6 +1,7 @@
 // Each app's JSON becomes the guard's shape, and a refusal goes back in that app's shape.
 // Claude and Codex use permissionDecision. Gemini and Grok use decision/reason. Cursor uses permission/deny.
 import type { HookEvent, HookOutput } from '../guard/output.ts';
+import { applyCursor } from './cursorplace.ts';
 
 export type Host = 'claude' | 'codex' | 'gemini' | 'grok' | 'cursor';
 
@@ -49,10 +50,11 @@ export interface Normalized {
 
 /** Which app sent this call, from its environment and, failing that, from the JSON. */
 export function hostOf(raw: string, env: Readonly<Record<string, string | undefined>>): Host {
+  if (CURSOR_EVENT.test(raw)) return 'cursor';
   if (env.GROK_HOOK_EVENT !== undefined || env.GROK_SESSION_ID !== undefined) return 'grok';
   if (env.GEMINI_PROJECT_DIR !== undefined) return 'gemini';
   if (/"hook_event_name"\s*:\s*"(?:Before|After)Tool"/.test(raw)) return 'gemini';
-  if (env.CURSOR_PROJECT_DIR !== undefined || CURSOR_EVENT.test(raw)) return 'cursor';
+  if (env.CURSOR_PROJECT_DIR !== undefined) return 'cursor';
   if (/"hookEventName"/.test(raw) || /"toolName"/.test(raw)) return 'grok';
   if (/"tool_name"\s*:\s*"apply_patch"/.test(raw) || env.CODEX_SANDBOX !== undefined) return 'codex';
   return 'claude';
@@ -102,18 +104,6 @@ function argumentsOf(tool: string, input: Record<string, unknown>): Record<strin
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
 
-/** Where a Cursor shell command runs, when that is named apart from cwd. */
-function shellWorkdir(body: Record<string, unknown>): string | undefined {
-  const input = isRecord(body.tool_input) ? body.tool_input : null;
-  return text(input?.working_directory) ?? text(body.working_directory);
-}
-
-/** A directory Cursor named, when the call itself left cwd blank. */
-function cursorDir(body: Record<string, unknown>, env: Readonly<Record<string, string | undefined>>): string | undefined {
-  const roots = Array.isArray(body.workspace_roots) ? body.workspace_roots : [];
-  return roots.find((item): item is string => text(item) !== undefined) ?? text(env.CURSOR_PROJECT_DIR);
-}
-
 function eventOf(name: unknown): HookEvent | null {
   const text = typeof name === 'string' ? (EVENTS[name] ?? name) : '';
   if (text === 'PreToolUse') return 'PreToolUse';
@@ -141,24 +131,10 @@ export function normalizeRequest(raw: string, env: Readonly<Record<string, strin
   const event = eventOf(body.hook_event_name);
   if (EVENTS[incoming] !== undefined) body.hook_event_name = EVENTS[incoming];
   if (host === 'cursor') {
-    const workdir = shellWorkdir(body);
-    if (typeof body.cwd !== 'string' || body.cwd === '') {
-      const dir = workdir ?? cursorDir(body, env);
-      if (dir === undefined) return { host, raw, event: event ?? 'PreToolUse', deny: 'seam guard could not tell which project this call is in, so it was blocked to be safe' };
-      body.cwd = dir;
-    } else if (workdir !== undefined) body.cwd = workdir;
-    if (incoming === 'beforeShellExecution' && typeof body.command === 'string') {
-      body.tool_name = 'Bash';
-      body.tool_input = { command: body.command, ...(workdir === undefined ? {} : { working_directory: workdir }) };
-    } else if (incoming === 'beforeReadFile' && typeof body.file_path === 'string') {
-      body.tool_name = 'Read';
-      body.tool_input = { file_path: body.file_path };
-    }
+    const deny = applyCursor(body, incoming, env);
+    if (deny !== undefined) return { host, raw, event: event ?? 'PreToolUse', deny };
   }
   const tool = typeof body.tool_name === 'string' ? body.tool_name : '';
-  if (host === 'cursor' && tool === 'Delete') {
-    return { host, raw, event: event ?? 'PreToolUse', deny: 'deleting a file is not a change the guard can check, so it was blocked' };
-  }
   const input = isRecord(body.tool_input) ? argumentsOf(tool, body.tool_input) : {};
   if (tool === 'apply_patch') {
     const command = typeof input.command === 'string' ? input.command : '';

@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { guardEnv, pluginRootOf } from '../src/hosts/launch.mjs';
+import { guardEnv, pluginRootOf } from './launch.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 

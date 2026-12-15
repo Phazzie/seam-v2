@@ -110,6 +110,32 @@ describe('host translation', () => {
     expect(JSON.parse(normalizeRequest(raw).raw)).toMatchObject({ cwd: '/work/seam-app', tool_name: 'Bash' });
   });
 
+  test('a Cursor event stays Cursor when a Grok variable is also set', () => {
+    const raw = JSON.stringify({
+      hook_event_name: 'preToolUse', cwd: '/work', tool_name: 'Shell', tool_input: { command: 'npm test' },
+    });
+    const turned = normalizeRequest(raw, { GROK_SESSION_ID: 's' });
+    expect(turned.host).toBe('cursor');
+    expect(JSON.parse(encodeForHost(turned.host, refusal('PreToolUse', 'no')).stdout)).toEqual({
+      permission: 'deny', user_message: 'no', agent_message: 'no',
+    });
+  });
+
+  test('several workspace roots and no single directory is refused', () => {
+    const turned = normalizeRequest(JSON.stringify({
+      hook_event_name: 'preToolUse', cwd: '', workspace_roots: ['/a', '/b'], tool_name: 'Write',
+      tool_input: { path: 'src/a.ts', contents: 'x' },
+    }));
+    expect(turned.deny).toMatch(/which project/);
+  });
+
+  test('an after-shell event becomes Bash and keeps the call id', () => {
+    const raw = JSON.stringify({ hook_event_name: 'afterShellExecution', cwd: '/work', command: 'npm test', tool_call_id: 'call-1' });
+    expect(JSON.parse(normalizeRequest(raw).raw)).toMatchObject({
+      hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: 'call-1', tool_input: { command: 'npm test' },
+    });
+  });
+
   test('a Cursor delete is refused instead of being treated as an empty write', () => {
     const turned = normalizeRequest(JSON.stringify({
       hook_event_name: 'preToolUse', cwd: '/work', tool_name: 'Delete', tool_input: { path: 'plan/notes.md' },

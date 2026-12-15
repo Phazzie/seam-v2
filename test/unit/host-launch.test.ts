@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { dataDirAbove, guardEnv } from '../../src/hosts/launch.mjs';
+import { dataDirAbove, dirsIn, guardEnv } from '../../cursor-plugin/hooks/launch.mjs';
 import { scratchDir } from '../helpers/scratch.ts';
 
 describe('guardEnv', () => {
@@ -19,6 +19,22 @@ describe('guardEnv', () => {
     expect(env.CLAUDE_PLUGIN_ROOT).toBe(plugin);
     expect(env.CLAUDE_PLUGIN_DATA).toBe(data);
     expect(dataDirAbove(project)).toBe(data);
+  });
+
+  test('a damaged env.json uses the data folder whose project list names this project', () => {
+    const project = scratchDir('seam-broken-');
+    const plugin = scratchDir('seam-plugin-');
+    const data = join(plugin, '.seam-data');
+    mkdirSync(join(project, '.seam'), { recursive: true });
+    mkdirSync(data, { recursive: true });
+    writeFileSync(join(project, '.seam', 'env.json'), '{');
+    writeFileSync(join(data, 'projects.json'), JSON.stringify({ projects: [project] }));
+    const env = guardEnv(JSON.stringify({ cwd: '', working_directory: project }), plugin, {});
+    expect(env.CLAUDE_PLUGIN_DATA).toBe(data);
+  });
+
+  test('dirsIn sees a top-level working directory and CURSOR_PROJECT_DIR', () => {
+    expect(dirsIn(JSON.stringify({ cwd: '', working_directory: '/work' }), { CURSOR_PROJECT_DIR: '/from-env' })).toEqual(['/work', '/from-env']);
   });
 
   test('keeps a data folder the host already set', () => {
