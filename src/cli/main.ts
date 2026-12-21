@@ -26,7 +26,7 @@ const HELP = [
   '  install-shortcut    put a "Seam Approve - <folder name>" shortcut for this project on the desktop',
   '  check-plan          check the plan, then skeleton, advance, check-tests, freeze-page',
   '  next                the build loop: next, claim, grade, note, verdict, resume',
-  '  probe               probe, mocks, flip-check, design-check, cutover, ci, add, commit, pr',
+  '  probe               probe, mocks, flip-check, design-check, recheck, cutover, ci, add, commit, pr',
   'For the owner only (they refuse to run without a real keyboard, and window and approve only from the Seam Approve shortcut):',
   '  window              what the Seam Approve shortcut runs: approve a request, or a menu (report, accept your own edits, repair)',
   '  approve             approve what was asked for',

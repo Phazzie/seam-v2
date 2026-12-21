@@ -4,7 +4,7 @@
 /** Commands the main AI may run. The owner's window commands (approve, edit, repair) stay off this list. */
 export const PIPE_COMMANDS = [
   'check-plan', 'skeleton', 'advance', 'check-tests', 'freeze-page',
-  'next', 'claim', 'grade', 'note', 'verdict', 'resume',
+  'next', 'claim', 'grade', 'recheck', 'note', 'verdict', 'resume',
   'probe', 'mocks', 'flip-check', 'design-check', 'cutover', 'ci', 'add', 'commit', 'pr',
 ] as const;
 

@@ -14,9 +14,10 @@ for planning, the build loop, probes, flips and cutover (`seam check-plan`, `sea
 and the rest of that list). The guard is still the seatbelt. The scripts do the bookkeeping
 and never mark a file done because a model said so.
 
-What this repo's tests proved is the scripts, with the answers filled in by the test rather
-than by Claude. A live Claude session, the real Seam Approve window (a person typing the
-code), and an overnight run were not part of that proof.
+[How to check a build](docs/VERIFICATION.md) covers the required test names, local Vitest installation,
+review sequence and limits. The CLI runs the tests. The session still coordinates the agents and relays
+the description and verdict. A full live Claude session with the Windows approval window and an overnight
+run still need validation.
 
 - **How it works, start to finish:** [docs/PROCESS.md](docs/PROCESS.md)
 - **What the stage 1 trial found, and what to try yourself:** [docs/stage-1-trial.md](docs/stage-1-trial.md)
@@ -96,9 +97,11 @@ approve anything. Approval is still the Seam Approve window.
 
 - `seam check-plan`, `seam skeleton`, `seam advance`, `seam check-tests`, `seam freeze-page` — planning, up to the freeze.
 - `seam next`, `seam claim`, `seam grade`, `seam note`, `seam verdict`, `seam resume` — one file at a time. `seam next` says who goes next and prints their instructions. `seam claim` is what lets that builder write.
-- `seam probe`, `seam mocks`, `seam flip-check`, `seam design-check`, `seam cutover`, `seam ci`, `seam add`, `seam commit`, `seam pr` — the later steps. `seam pr` writes `.seam/pr.md` and does not send it anywhere. A mutating probe only runs from a real terminal.
+- `seam probe`, `seam mocks`, `seam flip-check`, `seam design-check`, `seam recheck`, `seam cutover`, `seam ci`, `seam add`, `seam commit`, `seam pr` — the later steps. `seam pr` writes `.seam/pr.md` and does not send it anywhere. A mutating probe only runs from a real terminal.
 
-A file gets two tries, or three when three or more other files import it. After that it is parked, and so is anything waiting on it.
+If an implementation changes during the flip, run `seam recheck <file>` and repeat the [description and review](docs/VERIFICATION.md#reviewing-a-change-during-the-flip) before cutover.
+
+During the build, a file gets two tries, or three when three or more other files import it. After that it is parked, and so is anything waiting on it.
 
 ## Claude, Codex, Gemini, and Grok
 

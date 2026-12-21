@@ -14,6 +14,10 @@ export const RunSchema = z.strictObject({
   offered: z.string().nullable(),
   /** Files whose tests, lock and code rules passed, waiting for a describer and a checker. */
   tested: z.array(z.string()),
+  /** A test is current only while the exact source and lock still match. Older runs need a new grade. */
+  proofs: z.record(z.string(), z.strictObject({
+    key: z.string(), ids: z.array(z.string()), review: z.string().optional(), account: z.string().optional(),
+  })).default({}),
   /** The describer's account of a file, keyed by the file's path. */
   accounts: z.record(z.string(), z.string()),
   /** Plain notes for a file: a failed promise, a stuck step, why it is waiting. */
@@ -27,7 +31,7 @@ export type Run = z.infer<typeof RunSchema>;
 
 /** A run record for a project that has not started the build loop. */
 export function emptyRun(): Run {
-  return { version: 1, offered: null, tested: [], accounts: {}, notes: {}, exemptions: [], probes: [] };
+  return { version: 1, offered: null, tested: [], proofs: {}, accounts: {}, notes: {}, exemptions: [], probes: [] };
 }
 
 /** Check run data that is already parsed. Throws a plain-English error if it doesn't fit. */

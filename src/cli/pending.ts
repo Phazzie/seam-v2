@@ -54,6 +54,10 @@ export function missingPlanned(root: string, plan: Plan): string[] {
 export function fingerprintsOf(root: string, plan: Plan | null): Record<string, string> {
   const files = new Map<string, string>();
   const add = ({ abs, key }: Located): void => void files.set(key, hashFile(readFileSync(abs)));
+  for (const key of ['plan/FEATURES.md', 'plan/trace.json', 'plan/inventory.md']) {
+    const abs = join(root, key);
+    if (existsSync(abs)) add({ abs, key });
+  }
   if (plan === null) {
     const abs = join(root, PLAN_PATH);
     if (existsSync(abs)) add({ abs, key: PLAN_PATH });

@@ -4,8 +4,19 @@ import { describe, expect, test } from 'vitest';
 import { spanWords } from '../../src/cli/report.ts';
 import { recordBlock } from '../../src/lib/store.ts';
 import { makeApp } from '../helpers/app.ts';
-import { TOTAL } from '../helpers/code.ts';
+import { TOTAL, total } from '../helpers/code.ts';
+import { emptyRun, writeRun } from '../../src/formats/run.ts';
+import { proofKey } from '../../src/cli/proof.ts';
+import { ctxOf } from '../helpers/tamper.ts';
+import type { App } from '../helpers/app.ts';
 import { GREETING, HOUR, MIN, inPhase, reportOf, setState } from '../helpers/reporting.ts';
+
+function reviewedTotal(app: App): void {
+  app.writeRaw(TOTAL, total());
+  const run = emptyRun();
+  run.proofs[TOTAL] = { key: proofKey(ctxOf(app), TOTAL), ids: ['P-pricing-1', 'P-pricing-2'], review: 'PASS 1:19 2:19 3:19', account: 'Returns the sum.' };
+  writeRun(app.root, run);
+}
 
 describe('how long, in words', () => {
   test.each([
@@ -35,6 +46,7 @@ describe('seam report says where the project is', () => {
 
   test('files done, parked and left, and what is being built right now', async () => {
     const app = await makeApp({ phase: 'build', lock: true, turn: { file: GREETING, agentId: 'b-1' } });
+    reviewedTotal(app);
     setState(app, (s) => ({ ...s, done: [TOTAL] }));
     const out = reportOf(app);
     expect(out).toMatch(/1 done, 0 parked, 1 left \(2 planned\)/);
@@ -43,6 +55,7 @@ describe('seam report says where the project is', () => {
 
   test('a parked file is counted and listed by name', async () => {
     const app = await inPhase('build');
+    reviewedTotal(app);
     setState(app, (s) => ({ ...s, done: [TOTAL], parked: [GREETING] }));
     const out = reportOf(app);
     expect(out).toMatch(/1 done, 1 parked, 0 left \(2 planned\)/);
@@ -51,6 +64,7 @@ describe('seam report says where the project is', () => {
 
   test('a path spelled with backslashes in the state still counts as done', async () => {
     const app = await inPhase('build');
+    reviewedTotal(app);
     setState(app, (s) => ({ ...s, done: [TOTAL.replace(/\//g, '\\')] }));
     expect(reportOf(app)).toMatch(/1 done, 0 parked, 1 left/);
   });

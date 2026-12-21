@@ -11,6 +11,7 @@
 // The TypeScript parser is heavy (about half a second to load), so the modules that use it are loaded with
 // `import()` only at the two places that need them: a builder's code write and a main-AI contract write
 // (R47). Everything decided by the kind of path, the phase or the turn never loads it.
+import { placePlanPath } from '../pipeline/place.ts';
 import { readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { tempFolder } from '../config/temp.ts';
@@ -130,7 +131,7 @@ function decideMain(input: HookInput, ctx: Ctx, t: Target): Promise<Decision> | 
 async function decideBuilder(input: HookInput, ctx: Ctx, t: Target): Promise<Decision> {
   const { phase, turn } = ctx.state;
   if (phase !== 'build') return deny(why.buildOnly(phase));
-  const itsTurn = typeof input.agent_id === 'string' && input.agent_id === turn.agentId && turn.file !== null && resolveReal(ctx.root, turn.file) === t.real;
+  const itsTurn = typeof input.agent_id === 'string' && input.agent_id === turn.agentId && turn.file !== null && resolveReal(ctx.root, placePlanPath(ctx.root, ctx.appRoot, turn.file)) === t.real;
   if (!itsTurn) return deny(why.notYourTurn(t.name));
   if (ctx.lock === null || ctx.plan === null) return deny(why.NO_LOCK);
   const proposed = proposedContent(input, currentText(input, t.real));

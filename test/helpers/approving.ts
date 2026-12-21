@@ -1,3 +1,4 @@
+import { PRACTICE_TESTS } from './code.ts';
 // Shared by the approval tests: an app in a phase with its record taken and a skeleton for every planned file, and the
 // ways to ask for an approval the way the main AI does, and to read what was asked.
 import { loadPending } from '../../src/cli/pending.ts';
@@ -15,7 +16,7 @@ export const THE_WINDOW = 'approvals happen in the Seam Approve window on your d
 export const STALE = 'things changed since this was requested; ask for a fresh approval';
 
 export const skeletons = (): Record<string, string> => {
-  const files: Record<string, string> = {};
+  const files: Record<string, string> = { 'tests/plan.test.ts': PRACTICE_TESTS };
   for (const path of [TOTAL, GREETING]) {
     const { seam, file } = planFile(path);
     files[path] = skeleton(seam, file);

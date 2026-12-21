@@ -10,7 +10,7 @@ import { loadState } from '../../src/formats/state.ts';
 import { resolveReal } from '../../src/lib/paths.ts';
 import { rootKey, updateState } from '../../src/lib/store.ts';
 import { expectAllowed, post, pre } from '../helpers/calls.ts';
-import { TOTAL } from '../helpers/code.ts';
+import { TOTAL, PRACTICE_TESTS } from '../helpers/code.ts';
 import { folderAt, plainFolder } from '../helpers/cli.ts';
 import { put } from '../helpers/project.ts';
 
@@ -117,7 +117,7 @@ describe('from init to the freeze approval: the tamper check has nothing to undo
     await f.cli(['init']);
     updateState(f.root, f.dataDir, (s) => ({ ...s, phase: 'tests' }));
     // the main AI writes a test with the Write tool: the hook lets it through before, and takes the new file into its record after
-    const written = { file_path: join(f.root, 'tests/total.test.ts'), content: "import { total } from '../src/pricing/total.ts';\nexport const x = total;\n" };
+    const written = { file_path: join(f.root, 'tests/total.test.ts'), content: PRACTICE_TESTS };
     expectAllowed(await f.hook(pre('Write', written)));
     put(f.root, 'tests/total.test.ts', written.content);
     expectAllowed(await f.hook(post('Write', written)));

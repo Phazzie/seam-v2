@@ -66,3 +66,13 @@ export function total(o: TotalOptions = {}): string {
     '',
   ].join('\n');
 }
+
+/** A real test for each promise of the practice app. Both modules resolve relative to tests/. */
+export const PRACTICE_TESTS = [
+  "import { test, expect } from 'vitest';",
+  "import { total } from '../src/pricing/total';",
+  "import { Greeting } from '../src/greeting/Greeting';",
+  "test('P-pricing-1', () => expect(total(2, 3)).toBe(5));",
+  "test('P-pricing-2', () => expect(total(0, 0)).toBe(0));",
+  "test('P-greeting-1', () => expect(Greeting({name:'Ada'})).toMatchObject({type:'h1', props:{children:'Hello, Ada!'}}));",
+].join('\n');
