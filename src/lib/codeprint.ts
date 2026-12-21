@@ -44,7 +44,7 @@ function headerHash(text: string): string {
 }
 
 /** Every module the file imports or re-exports from, sorted, once each. */
-function moduleSpecifiers(sf: ts.SourceFile): string[] {
+export function moduleSpecifiers(sf: ts.SourceFile): string[] {
   const specs: string[] = [];
   for (const stmt of sf.statements) {
     if ((ts.isImportDeclaration(stmt) || ts.isExportDeclaration(stmt)) && stmt.moduleSpecifier && ts.isStringLiteralLike(stmt.moduleSpecifier)) {

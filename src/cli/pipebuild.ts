@@ -9,7 +9,7 @@ import { atomicWrite } from '../lib/atomic.ts';
 import { logLine } from '../lib/log.ts';
 import { updateStateLocked, withLock } from '../lib/store.ts';
 import { measureFile } from './measure.ts';
-import { frozenInputs, proofKey } from './proof.ts';
+import { frozenInputs, proofKey, proofKeys } from './proof.ts';
 import { sameFingerprints } from './pending.ts';
 import { loadState } from '../formats/state.ts';
 import { findPlanned } from '../pipeline/planfiles.ts';
@@ -68,7 +68,8 @@ export function offerNext(ctx: Ctx): string {
   if (ctx.state.turn.agentId && ctx.state.turn.file) {
     return ctx.state.turn.file + ' is already assigned to ' + ctx.state.turn.agentId + '. Run seam grade when the file is ready.';
   }
-  const stale = [...ctx.state.done, ...prior.tested].filter(path => prior.proofs[path]?.key !== proofKey(ctx, path));
+  const currentKey = proofKeys(ctx);
+  const stale = [...ctx.state.done, ...prior.tested].filter(path => prior.proofs[path]?.key !== currentKey(path));
   let state = ctx.state;
   if (flip) {
     const path = prior.tested[0] ?? stale[0];

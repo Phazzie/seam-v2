@@ -18,7 +18,7 @@ export function findPlanned(plan: Plan, path: string): Planned | null {
   return plannedFiles(plan).find((item) => item.file.path === path) ?? null;
 }
 
-const EXT = /\.(tsx|ts|jsx|js|mjs|cjs)$/;
+const EXT = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
 
 /**
  * Does `spec`, written in `from`, point at the planned file `target`?
@@ -32,7 +32,7 @@ export function importsPath(from: string, spec: string, target: string): boolean
     const resolved = posix.normalize(posix.join(posix.dirname(from.replace(/\\/g, '/')), specNorm));
     return resolved === targetBare || `${resolved}/index` === targetBare;
   }
-  return specNorm === targetBare;
+  return specNorm === targetBare || `${specNorm}/index` === targetBare;
 }
 
 /** Planned files that import `path`, directly. */

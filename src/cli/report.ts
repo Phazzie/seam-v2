@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadRun } from '../formats/run.ts';
-import { frozenInputs, proofKey } from './proof.ts';
+import { frozenInputs, proofKeys } from './proof.ts';
 import { LOG_PATH } from '../lib/log.ts';
 import { HEARTBEAT_GAP_MS, readHeartbeat } from '../lib/heartbeat.ts';
 import type { Ctx } from '../types.ts';
@@ -48,8 +48,9 @@ function fileLines(ctx: Ctx): string[] {
       try {
         frozenInputs(ctx);
         const { proofs } = loadRun(ctx.root);
+        const currentKey = proofKeys(ctx);
         for (const file of done) {
-          if (!proofs[file]?.review || proofs[file].key !== proofKey(ctx, file)) {
+          if (!proofs[file]?.review || proofs[file].key !== currentKey(file)) {
             done.delete(file);
             lines.push('Review required again for ' + file + '.');
           }

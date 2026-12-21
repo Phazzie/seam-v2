@@ -8,7 +8,7 @@ The coordinator asks for the next assignment with `seam next`, starts a builder,
 2. Seam repeats those checks with a throwing skeleton and an empty implementation. Each promise has to reach the target skeleton. At least one test per file must reject the empty result unless all promises have an empty-case exemption.
 3. Run `seam next` to make a copy without comments. Give the printed instructions to the describer. Record the response with `seam note <path> "<account>"`.
 4. Run `seam next` again. Ask the checker to compare the file, the steps, the promises and the description. Record its verdict, for example `seam verdict src/total.ts PASS 1:18 2:19 3:20`. Each step needs a line of implementation inside a planned function. A comment or an out-of-range line is rejected.
-5. Run `seam ci` on the complete working copy before requesting flips. It checks the lock and the completed reviews and runs the whole mock suite. An edited implementation needs a fresh grade and review. Use `seam next` to reopen stale work during build.
+5. Run `seam ci` on the complete working copy before requesting flips. It checks the lock and the completed reviews and runs the whole mock suite. An edited implementation and the planned files that import it, directly or indirectly, need fresh grades and reviews. Seam follows both the plan and static imports and re-exports in the implementation. Use relative imports or explicit plan paths for local modules. Custom path aliases require matching entries in the plan. Use `seam next` to reopen stale work during build.
 
 ## Setting up tests
 

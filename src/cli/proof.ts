@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadRun } from '../formats/run.ts';
 import { hash, hashFile } from '../lib/text.ts';
-import { buildable } from '../pipeline/planfiles.ts';
+import { moduleSpecifiers, parseSource } from '../lib/codeprint.ts';
+import { buildable, importsPath, plannedFiles } from '../pipeline/planfiles.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import type { Ctx } from '../types.ts';
 import { fingerprintsOf } from './pending.ts';
@@ -21,13 +22,46 @@ export function frozenInputs(ctx: Ctx): Record<string, string> {
   return current;
 }
 
-export function sourceDigest(ctx: Ctx, file: string): string {
-  const key = placePlanPath(ctx.root, ctx.appRoot, file);
-  return hashFile(readFileSync(join(ctx.root, key)));
+interface Source {
+  digest: string;
+  dependencies: string[];
+}
+
+/**
+ * Scope the cache to one check. Follow declared edges and actual imports, including
+ * re-exports a builder added. A structural lock omits implementation bodies.
+ */
+export function proofKeys(ctx: Ctx): (path: string) => string {
+  const files = new Map(ctx.plan ? plannedFiles(ctx.plan).map(({ file }) => [file.path, file]) : []);
+  const paths = [...files.keys()];
+  const lock = hash(JSON.stringify(ctx.lock));
+  const sources = new Map<string, Source>();
+  function source(path: string): Source {
+    const cached = sources.get(path);
+    if (cached) return cached;
+    const key = placePlanPath(ctx.root, ctx.appRoot, path);
+    const bytes = readFileSync(join(ctx.root, key));
+    const imports = moduleSpecifiers(parseSource(path, bytes.toString('utf8')));
+    const specs = [...new Set([...(files.get(path)?.imports ?? []), ...imports])];
+    const dependencies = paths.filter(target => specs.some(spec => importsPath(path, spec, target)));
+    const node = { digest: hashFile(bytes), dependencies };
+    sources.set(path, node);
+    return node;
+  }
+
+  return file => {
+    // Iterating a Set visits newly added entries once, even if two modules import each other.
+    const reachable = new Set([file]);
+    for (const path of reachable) {
+      for (const dep of source(path).dependencies) reachable.add(dep);
+    }
+    const inputs = [...reachable].sort().map(path => [path, source(path).digest]);
+    return hash(JSON.stringify([lock, file, inputs]));
+  };
 }
 
 export function proofKey(ctx: Ctx, file: string): string {
-  return hash(JSON.stringify([sourceDigest(ctx, file), ctx.lock]));
+  return proofKeys(ctx)(file);
 }
 
 /** Fail closed for old runs, approved edits and stale reviews. */
@@ -35,9 +69,10 @@ export function requireCompleted(ctx: Ctx): void {
   if (!ctx.plan) throw new Error('No plan to verify.');
   frozenInputs(ctx);
   const run = loadRun(ctx.root);
+  const currentKey = proofKeys(ctx);
   for (const { file: { path } } of buildable(ctx.plan)) {
     const proof = run.proofs[path];
-    if (!ctx.state.done.includes(path) || ctx.state.parked.includes(path) || !proof?.review || proof.key !== proofKey(ctx, path)) {
+    if (!ctx.state.done.includes(path) || ctx.state.parked.includes(path) || !proof?.review || proof.key !== currentKey(path)) {
       const action = ctx.state.phase === 'flip' && !run.tested.includes(path) ? 'recheck ' + path : 'next';
       throw new Error(path + ' has no current passing test and review record. Run seam ' + action + '.');
     }
