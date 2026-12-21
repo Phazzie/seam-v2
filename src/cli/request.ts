@@ -15,6 +15,7 @@ import { fingerprintsFor, missingPlanned, newCode, PENDING_PATH } from './pendin
 import type { Pending } from './pending.ts';
 import { skeletonIssues } from './pipeplan.ts';
 import { coverageProblems } from './promises.ts';
+import { legacyIssues } from './inventory.ts';
 import { requireCompleted } from './proof.ts';
 import { summaryOf } from './summary.ts';
 
@@ -23,6 +24,10 @@ export function requestApproval(ctx: Ctx, kind: string): string {
   if (!isKind(kind)) throw new Error(`"${kind}" is not something the owner can be asked to approve; the kinds are ${KINDS.join(', ')}.`);
   const move = moveFor(kind, ctx.state.phase);
   if (!move.ok) throw new Error(`${move.why}.`);
+  if (kind === 'features') {
+    const gaps = legacyIssues(ctx);
+    if (gaps.length) throw new Error(gaps.join('\n'));
+  }
   if (kind === 'freeze') {
     if (ctx.plan === null) throw new Error('There is no plan (plan/plan.json), so there is nothing to freeze yet.');
     const missing = missingPlanned(ctx.root, ctx.plan);

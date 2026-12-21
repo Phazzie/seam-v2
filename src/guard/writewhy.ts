@@ -22,7 +22,7 @@ export const READS_ONLY: Partial<Record<Role, string>> = {
   surveyor: 'a surveyor only reads; it hands its draft back to the main AI to save',
   readonly: 'this agent is read-only, so it cannot write files',
   checker: 'a checker writes only its verdict file (.seam/verdicts/<name>.json)',
-  design: "the design helper proposes styling changes for the owner to apply",
+  design: "the design pass is read-only. Propose styling changes for the owner to apply",
 };
 
 export const NO_FILE = "this write doesn't name a file the guard can read";

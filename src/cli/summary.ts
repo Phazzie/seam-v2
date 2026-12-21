@@ -37,6 +37,8 @@ export function summaryOf(ctx: Ctx, kind: Kind, fingerprints: Record<string, str
     lines.push('There is no plan yet.');
   }
   if (kind === 'features') {
+    const inventory = readText(ctx.root, 'plan/inventory.md');
+    if (inventory?.trim()) lines.push('Existing app inventory\n' + inventory.trim());
     const features = readText(ctx.root, 'plan/FEATURES.md');
     lines.push(features?.trim() ? 'Features for review\n' + features.trim() : 'No feature list has been supplied.');
   }

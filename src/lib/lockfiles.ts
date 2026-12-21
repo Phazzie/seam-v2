@@ -47,6 +47,7 @@ export function wholeFiles(root: string, plan: Plan): Located[] {
     resolve(root, PLAN_PATH),
     resolve(root, 'plan/FEATURES.md'),
     resolve(root, 'plan/trace.json'),
+    resolve(root, 'plan/inventory.md'),
     ...bases.flatMap((base) => FROZEN_DIRS.map((dir) => resolve(base, dir))),
     ...plan.config.flatMap((entry) => locate(root, plan.appRoot, entry)?.abs ?? []),
   ];

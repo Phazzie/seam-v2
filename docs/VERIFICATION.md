@@ -39,3 +39,9 @@ An approved edit can still invalidate an earlier test and review. Use the plan p
 2. Run `seam design-check <file>` and inspect the diff. This comparison checks the scope of the edit. It does not certify the behavior.
 3. For a changed implementation, run `seam recheck <file>`. It repeats the build tests, skeleton and empty-body checks without giving a builder access. A passing grade opens a new review for that file. Complete the description, note and verdict as in steps 3 and 4 above. If rejected, correct the file and repeat the recheck. The flip stays active.
 4. Repeat for any other stale files, then run `seam ci` and `seam cutover`. The owner must still approve the cutover request.
+
+## Rebuilding beside an existing application
+
+With `seam init --legacy old --app-root seam-app`, keep the old source in `old/` and the replacement in `seam-app/`. List the legacy entry points in `plan/inventory.md` using source paths relative to the old folder. Include App Router pages, layouts and route handlers, plus Pages Router screens and API files such as `src/pages/api/user/readings.ts`. Record which behavior each entry should keep, change or retire. During feature approval the owner sees the inventory and the feature list together. Changing either while approval is pending invalidates the request.
+
+This check identifies common Next.js routes by filename. Other frameworks, runtime registrations and background jobs still need a manual inventory. A file list alone cannot establish behavioral parity. Compare old and new outputs and run the rebuilt app before switching users over.

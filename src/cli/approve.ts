@@ -18,6 +18,7 @@ import { takeInFiles } from '../guard/tampertake.ts';
 import type { Ctx, Phase } from '../types.ts';
 import { acceptLocked } from './accept.ts';
 import { acceptEditsLocked, changesIn, editFingerprints, hasNoRecord, listChanges, NO_RECORD_YET } from './changes.ts';
+import { legacyIssues } from './inventory.ts';
 import { requireCompleted } from './proof.ts';
 import { moveFor } from './moves.ts';
 import type { Kind } from './moves.ts';
@@ -38,6 +39,10 @@ const refused = (reason: string, retry = false): ApproveResult => ({ ok: false, 
 /** Why this request cannot be approved right now: the files are not as they were when it was asked for, or it does not fit the phase. Null if it can. */
 export function approveProblem(ctx: Ctx, pending: Pending, phase: Phase = ctx.state.phase): string | null {
   if (!sameFingerprints(fingerprintsFor(ctx, pending.kind), pending.fingerprints)) return STALE;
+  if (pending.kind === 'features') {
+    const gaps = legacyIssues(ctx);
+    if (gaps.length) return gaps.join('\n');
+  }
   if (pending.kind === 'flips') {
     if (ctx.plan === null) return 'there is no plan, so there is nothing to flip';
     const block = flipBlock(ctx.plan, ctx.state, listFiles(ctx.root, 'tests/real'));

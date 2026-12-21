@@ -18,7 +18,7 @@ import { placePlanPath } from '../pipeline/place.ts';
 import { plannedFiles } from '../pipeline/planfiles.ts';
 import { servicesOf } from '../pipeline/probe.ts';
 import { skeletonsOf } from '../pipeline/skeleton.ts';
-import { surveyGaps } from '../pipeline/survey.ts';
+import { legacyIssues } from './inventory.ts';
 import { coverageProblems } from './promises.ts';
 import { parseTrace, uncovered } from '../pipeline/trace.ts';
 import { vagueSteps } from '../pipeline/vague.ts';
@@ -47,14 +47,6 @@ function featureIssues(ctx: Ctx, plan: Plan): string[] {
   const raw = readJson(ctx.root, 'plan/trace.json');
   const trace = raw === null ? [] : parseTrace(raw);
   return uncovered(plan, features, trace);
-}
-
-/** Routes of the old app that the inventory never mentions. */
-function legacyIssues(ctx: Ctx): string[] {
-  const legacy = ctx.plan?.legacyRoot ?? ctx.legacyRoot;
-  if (legacy === null || legacy === undefined) return [];
-  const inventory = readText(ctx.root, 'plan/inventory.md') ?? '';
-  return surveyGaps(inventory, listFiles(ctx.root, legacy)).map((path) => `the inventory does not mention ${path}`);
 }
 
 /** Plan paths that would be written outside the app folder, or into a protected place. */
