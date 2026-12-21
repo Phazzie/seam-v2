@@ -1,37 +1,41 @@
-// The exam's real runner: put the given texts in place, run vitest once, and put the files back.
-// A test of the check itself passes a fake runner instead, so this never has to run for the unit tests.
-import { spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { atomicWrite, removeFile } from '../lib/atomic.ts';
+// A failure counts only for the promises of the file being replaced. Inspect the
+// throwing source as well as the error message so an unrelated stub cannot satisfy it.
+import { loadRun } from '../formats/run.ts';
 import type { ExamRunner, ExamRun } from '../pipeline/exam.ts';
+import { hollowText } from '../pipeline/hollow.ts';
+import { findPlanned, type Planned } from '../pipeline/planfiles.ts';
+import { placePlanPath } from '../pipeline/place.ts';
+import { skeletonText, SKELETON_THROW } from '../pipeline/skeleton.ts';
 import type { Ctx } from '../types.ts';
-import { destination } from './pipeplan.ts';
-import { readText } from './pipeio.ts';
+import { runPromises } from './verify.ts';
 
-type Spawn = typeof spawnSync;
+function exercise(ctx: Ctx, item: Planned, text: string): ExamRun {
+  const { path, promises } = item.file;
+  const rows = runPromises(ctx, promises.map(p => p.id), { path, text });
+  if (text.includes(SKELETON_THROW)) {
+    const key = placePlanPath(ctx.root, ctx.appRoot, path);
+    const missing = rows.filter(r => r.passed || !r.message.includes('SKELETON: not built yet') ||
+      !r.message.replace(/\\/g, '/').includes('/' + key + ':'));
+    if (missing.length) throw new Error(path + ' was not exercised by ' + missing.map(r => r.id).join(', '));
+    return { path, failed: true, output: 'SKELETON' };
+  }
+  const failed = rows.some(r => !r.passed && !r.message.includes('SKELETON: not built yet'));
+  return { path, failed, output: failed ? 'Empty implementation detected.' : 'Empty implementation passed.' };
+}
 
-/** Run vitest once for one file and keep that file's result. A failure in one file is not copied onto the others. */
-function runOne(ctx: Ctx, file: { path: string; text: string }, spawn: Spawn): ExamRun {
-  const key = destination(ctx, file.path);
-  const abs = join(ctx.root, key);
-  const saved = readText(ctx.root, key);
-  try {
-    mkdirSync(dirname(abs), { recursive: true });
-    atomicWrite(abs, file.text);
-    const result = spawn('npx', ['vitest', 'run'], { cwd: ctx.root, encoding: 'utf8' });
-    return { path: file.path, failed: result.status !== 0, output: `${result.stdout ?? ''}\n${result.stderr ?? ''}` };
-  } finally {
-    if (saved === null) removeFile(abs);
-    else atomicWrite(abs, saved);
+export function verifyControls(ctx: Ctx, item: Planned): void {
+  exercise(ctx, item, skeletonText(item.seam.id, item.file));
+  const exempt = loadRun(ctx.root).exemptions;
+  if (item.file.promises.every(p => exempt.includes(p.id))) return;
+  if (!exercise(ctx, item, hollowText(item.seam.id, item.file)).failed) {
+    throw new Error(item.file.path + ' passes with an empty body. Strengthen the tests.');
   }
 }
 
-/** A runner that uses `npx vitest run` in the project, once per file, so each result belongs to that file. */
-export function vitestRunner(ctx: Ctx, spawn: Spawn = spawnSync): ExamRunner {
-  return async (files) => {
-    const results: ExamRun[] = [];
-    for (const file of files) results.push(runOne(ctx, file, spawn));
-    return results;
-  };
+export function vitestRunner(ctx: Ctx): ExamRunner {
+  return async files => files.map(file => {
+    const item = ctx.plan && findPlanned(ctx.plan, file.path);
+    if (!item) throw new Error('No plan for ' + file.path);
+    return exercise(ctx, item, file.text);
+  });
 }

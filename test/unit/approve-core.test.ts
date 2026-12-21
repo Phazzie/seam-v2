@@ -37,7 +37,7 @@ describe('approveCore', () => {
     expect(state.approvals).toHaveLength(1);
     expect(state.approvals[0]).toMatchObject({ kind: 'freeze', fingerprints: pending.fingerprints, summary: pending.summary });
     expect(Number.isFinite(Date.parse(state.approvals[0].at))).toBe(true);
-    expect(Object.keys(loadLock(app.root)!.files).sort()).toEqual(['plan/plan.json', TOTAL, GREETING].sort());
+    expect(Object.keys(loadLock(app.root)!.files).sort()).toEqual(['plan/plan.json', TOTAL, GREETING, 'tests/plan.test.ts'].sort());
     expect(existsSync(app.abs(PENDING))).toBe(false);
     expect(logText(app)).toMatch(/\d\d:\d\d Owner approved freeze\n/);
     expect(app.read('.seam/state.json')).toBe(readFileSync(join(app.dataDir, 'mirror', rootKey(app.root), 'state.json'), 'utf8'));
@@ -82,12 +82,11 @@ describe('approveCore', () => {
     expect(() => requested(app, 'flips')).toThrow(/not done or parked/);
   });
 
-  test('flips move build to flip once every buildable file is done, and a halt stays', async () => {
+  test('a done list without review evidence cannot authorize a flip or clear a halt', async () => {
     const app = await appIn('build');
     updateState(app.root, app.dataDir, (s) => ({ ...s, halted: 'because', done: ['src/pricing/total.ts', 'src/greeting/Greeting.tsx'] }));
-    const code = requested(app, 'flips');
-    expect(approveCore({ typed: code }, ctxOf(app))).toMatchObject({ ok: true, kind: 'flips', phase: 'flip' });
-    expect(stateOf(app)).toMatchObject({ phase: 'flip', halted: 'because' });
+    expect(() => requested(app, 'flips')).toThrow(/frozen plan/);
+    expect(stateOf(app)).toMatchObject({ phase: 'build', halted: 'because' });
   });
 
   test('cutover is refused in the build phase', async () => {

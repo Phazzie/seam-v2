@@ -6,9 +6,14 @@ import type { Run } from '../formats/run.ts';
 import { loadRun, writeRun } from '../formats/run.ts';
 import type { SeamState } from '../formats/state.ts';
 import { atomicWrite } from '../lib/atomic.ts';
-import { LOG_PATH, logLine } from '../lib/log.ts';
+import { logLine } from '../lib/log.ts';
 import { updateStateLocked, withLock } from '../lib/store.ts';
-import { gradeFile, resultsFromText } from '../pipeline/grade.ts';
+import { gradeFile } from '../pipeline/grade.ts';
+import { frozenInputs, proofKey } from './proof.ts';
+import { runPromises } from './verify.ts';
+import { verifyControls } from './pipeexam.ts';
+import { sameFingerprints } from './pending.ts';
+import { loadState } from '../formats/state.ts';
 import { findPlanned } from '../pipeline/planfiles.ts';
 import { builderPrompt, checkerPrompt, describerPrompt, makeToken } from '../pipeline/prompt.ts';
 import { reviewPath, withoutComments } from '../pipeline/strip.ts';
@@ -26,7 +31,6 @@ export function keepRun(ctx: Ctx, run: Run, said: string): void {
   writeRun(ctx.root, run);
   acceptLocked(ctx, RUN_PATH);
   logLine(ctx.root, said);
-  acceptLocked(ctx, LOG_PATH);
 }
 
 /** Put `path` back to its skeleton. The caller holds the project lock. */
@@ -47,6 +51,7 @@ export function parkFile(ctx: Ctx, state: SeamState, run: Run, path: string): vo
     state.done = state.done.filter((done) => done !== file);
     run.tested = run.tested.filter((tested) => tested !== file);
     delete run.accounts[file];
+    delete run.proofs[file];
     const note = file === path ? 'parked after its tries were used' : `waiting on ${path}`;
     run.notes[file] = [...(run.notes[file] ?? []), note];
   }
@@ -58,7 +63,26 @@ export function parkFile(ctx: Ctx, state: SeamState, run: Run, path: string): vo
 export function offerNext(ctx: Ctx): string {
   if (ctx.state.phase !== 'build') throw new Error(`The build loop runs in the build phase (this project is in the ${ctx.state.phase} phase).`);
   if (ctx.plan === null || ctx.lock === null) throw new Error('The build has no plan or no lock.');
-  const action = nextAction(ctx.plan, ctx.state, loadRun(ctx.root));
+  frozenInputs(ctx);
+  // A file edited after review must go through the complete build loop again.
+  const prior = loadRun(ctx.root);
+  if (ctx.state.turn.agentId && ctx.state.turn.file) {
+    return ctx.state.turn.file + ' is already assigned to ' + ctx.state.turn.agentId + '. Run seam grade when the file is ready.';
+  }
+  const stale = [...ctx.state.done, ...prior.tested].filter(path => prior.proofs[path]?.key !== proofKey(ctx, path));
+  let state = ctx.state;
+  if (stale.length) {
+    withLock(ctx.root, () => {
+      for (const path of stale) {
+        delete prior.proofs[path];
+        delete prior.accounts[path];
+      }
+      prior.tested = prior.tested.filter(file => !stale.includes(file));
+      updateStateLocked(ctx.root, ctx.dataDir, s => (state = { ...s, done: s.done.filter(file => !stale.includes(file)) }));
+      keepRun(ctx, prior, 'Review expired for ' + stale.join(', '));
+    });
+  }
+  const action = nextAction(ctx.plan, state, prior);
   if (action.kind === 'idle') return action.reason;
   if (action.kind === 'describer') {
     const key = destination(ctx, action.file);
@@ -102,23 +126,38 @@ export function claimTurn(ctx: Ctx, agentId: string | undefined): string {
       return { ...state, turn: { ...state.turn, agentId } };
     });
     logLine(ctx.root, said);
-    acceptLocked(ctx, LOG_PATH);
   });
   return said;
 }
 
-/** Grade the offered file from `PASS P-id` / `FAIL P-id message` lines. */
-export function gradeOffered(ctx: Ctx, resultLines: readonly string[]): string {
-  if (ctx.plan === null || ctx.lock === null) throw new Error('There is nothing to grade until the plan is frozen.');
-  const offered = ctx.state.turn.file ?? loadRun(ctx.root).offered;
-  if (offered === null) throw new Error('No file is being built. Run seam next first.');
+/**
+ * Accept old command lines for compatibility, but never use their words as test evidence.
+ * Run outside the project lock. Check both the inputs and the assignment again before committing.
+ */
+export function gradeOffered(ctx: Ctx): string {
+  if (!ctx.plan || !ctx.lock || ctx.state.phase !== 'build') throw new Error('There is nothing to grade until the plan is frozen.');
+  const { file: offered, agentId, startedAt } = ctx.state.turn;
+  if (!offered || !agentId) throw new Error('A builder must claim the file before grading.');
+  const planned = findPlanned(ctx.plan, offered);
+  if (!planned) throw new Error('The offered file is missing from the plan.');
+  const before = frozenInputs(ctx);
   const key = destination(ctx, offered);
   const text = readText(ctx.root, key);
-  if (text === null) throw new Error(`${offered} is not on disk, so it cannot be graded.`);
-  const grade = gradeFile(offered, text, ctx.lock, ctx.plan, resultsFromText(resultLines.join('\n')), key);
+  if (text === null) throw new Error(offered + ' is missing.');
+  const ids = planned.file.promises.map(p => p.id);
+  const measured = runPromises(ctx, ids);
+  const grade = gradeFile(offered, text, ctx.lock, ctx.plan, measured, key);
+  if (grade.ok) verifyControls(ctx, planned);
   withLock(ctx.root, () => {
+    const current = loadState(ctx.root);
+    if (current?.phase !== 'build' || current.turn.file !== offered || current.turn.agentId !== agentId ||
+        current.turn.startedAt !== startedAt || !sameFingerprints(before, frozenInputs(ctx))) {
+      throw new Error('The build changed during grading. Discarded the results.');
+    }
     const run = loadRun(ctx.root);
     if (grade.ok) {
+      run.proofs[offered] = { key: proofKey(ctx, offered), ids };
+      delete run.accounts[offered];
       if (!run.tested.includes(offered)) run.tested.push(offered);
       run.offered = null;
       updateStateLocked(ctx.root, ctx.dataDir, (state) => ({ ...state, turn: { agentId: null, file: null, startedAt: null } }));
@@ -135,5 +174,6 @@ export function gradeOffered(ctx: Ctx, resultLines: readonly string[]): string {
     });
     keepRun(ctx, run, grade.problems.join('; '));
   });
-  return grade.ok ? `${offered} passed. Next: seam next, for the describer.` : grade.problems.join('\n');
+  if (!grade.ok) throw new Error(grade.problems.join('\n'));
+  return `${offered} passed. Next: seam next, for the describer.`;
 }

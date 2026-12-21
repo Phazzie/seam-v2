@@ -3,6 +3,7 @@
 // Grep must have a `path` inside that, and a pattern that reaches out of it (an absolute one, or one that climbs
 // with `..`) is refused. The order of the checks: tests first (so the refusal says why), then whose turn it is,
 // then the allowlist, place by place.
+import { placePlanPath } from '../pipeline/place.ts';
 import { basename, dirname, posix, resolve } from 'node:path';
 import type { FilePlan, SeamPlan } from '../formats/plan.ts';
 import { packageName } from '../lib/importrules.ts';
@@ -112,7 +113,7 @@ function verdictOf(a: Allowed, place: string, searching: boolean): Verdict {
 /** The decision for a builder's Read, Glob or Grep. `look` says where the call goes (readlook.ts). */
 export function decideBuilderRead(input: HookInput, ctx: Ctx, look: Look): Decision {
   const { file: turnFile, agentId } = ctx.state.turn;
-  const ownReal = turnFile === null ? null : resolveReal(ctx.root, turnFile);
+  const ownReal = turnFile === null ? null : resolveReal(ctx.root, placePlanPath(ctx.root, ctx.appRoot, turnFile));
   const classes = new Map<string, PathClass>();
   const classOf = (p: string): PathClass => {
     let known = classes.get(p);

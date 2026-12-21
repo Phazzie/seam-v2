@@ -94,22 +94,15 @@ describe('the exam attributes each file', () => {
       root, appRoot: root, dataDir: scratchDir('data-'), pluginRoot: scratchDir('plug-'),
       state: state('tests'), plan, lock: null, now: new Date(),
     };
-    const spawn = (_command: string, _args: readonly string[], opts: { cwd: string }) => {
-      const failed = [TOTAL, 'src/greeting/Greeting.tsx'].some((rel) => {
-        try {
-          return readFileSync(join(opts.cwd, rel), 'utf8').includes('FAILME');
-        } catch {
-          return false;
-        }
-      });
-      return { status: failed ? 1 : 0, stdout: failed ? 'FAILME' : 'ok', stderr: '' };
-    };
-    const runs = await vitestRunner(ctx, spawn as never)([
-      { path: TOTAL, text: 'export const n = 1;\n' },
-      { path: 'src/greeting/Greeting.tsx', text: 'export const n = "FAILME";\n' },
-    ]);
-    expect(runs.find((run) => run.path === TOTAL)).toMatchObject({ failed: false });
-    expect(runs.find((run) => run.path === 'src/greeting/Greeting.tsx')).toMatchObject({ failed: true });
+    // A pricing failure must not make an unrelated greeting look covered.
+    writeFileSync(join(root, 'package.json'), '{}');
+    mkdirSync(join(root, 'tests'));
+    writeFileSync(join(root, 'tests/one.test.ts'), "import {test,expect} from 'vitest'; test('P-pricing-1',()=>expect(1).toBe(2));");
+    symlinkSync(join(import.meta.dirname, '../../node_modules'), join(root, 'node_modules'), 'junction');
+    await expect(vitestRunner(ctx)([
+      { path: 'src/greeting/Greeting.tsx', text: 'export const n = 1;' },
+    ])).rejects.toThrow(/No test ran for P-greeting-1/);
+    expect(existsSync(join(root,'src/greeting/Greeting.tsx'))).toBe(false);
   });
 });
 
@@ -120,8 +113,7 @@ describe('a rejected file', () => {
     run.tested = [TOTAL];
     run.accounts[TOTAL] = 'It adds two numbers.';
     writeRun(app.root, run);
-    const said = recordVerdict(ctxOf(app), TOTAL, ['FAIL P-pricing-1 the sum is wrong']);
-    expect(said).toMatch(/not accepted/);
+    expect(() => recordVerdict(ctxOf(app), TOTAL, ['FAIL P-pricing-1 the sum is wrong'])).toThrow(/not accepted/);
     const after = loadRun(app.root);
     expect(after.accounts[TOTAL]).toBeUndefined();
     after.tested = [TOTAL];

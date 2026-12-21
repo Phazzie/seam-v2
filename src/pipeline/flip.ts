@@ -15,7 +15,10 @@ export function flipBlock(plan: Plan, state: SeamState, realTests: readonly stri
     .map((item) => item.file.path)
     .filter((path) => !state.done.includes(path) && !state.parked.includes(path));
   if (open.length > 0) return `${open.join(', ')} ${open.length === 1 ? 'is' : 'are'} not done or parked, so the flips wait`;
-  const missing = seamsToFlip(plan).filter((id) => !realTests.some((path) => path.includes(id)));
+  const missing = seamsToFlip(plan).filter((id) => !realTests.some((path) => {
+    const name = path.replace(/\\/g, '/').split('/').pop() ?? '';
+    return name.startsWith(id + '.') && /\.(test|spec)\.[jt]sx?$/.test(name);
+  }));
   if (missing.length > 0) return `${missing.join(', ')} ${missing.length === 1 ? 'has' : 'have'} no test under tests/real/`;
   return null;
 }

@@ -18,6 +18,7 @@ import { takeInFiles } from '../guard/tampertake.ts';
 import type { Ctx, Phase } from '../types.ts';
 import { acceptLocked } from './accept.ts';
 import { acceptEditsLocked, changesIn, editFingerprints, hasNoRecord, listChanges, NO_RECORD_YET } from './changes.ts';
+import { requireCompleted } from './proof.ts';
 import { moveFor } from './moves.ts';
 import type { Kind } from './moves.ts';
 import { THE_WINDOW, refusedOutsideWindow } from './owner.ts';
@@ -47,6 +48,13 @@ export function approveProblem(ctx: Ctx, pending: Pending, phase: Phase = ctx.st
     if (text === null) return 'CUTOVER.md is missing';
     const left = unticked(text);
     if (left.length > 0) return `still unticked: ${left.join(', ')}`;
+  }
+  if (pending.kind === 'flips' || pending.kind === 'cutover') {
+    try {
+      requireCompleted(ctx);
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Cannot confirm the completed files.';
+    }
   }
   const move = moveFor(pending.kind, phase);
   return move.ok ? null : move.why;

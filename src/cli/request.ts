@@ -13,6 +13,9 @@ import { unticked } from '../pipeline/cutover.ts';
 import { listFiles, readText } from './pipeio.ts';
 import { fingerprintsFor, missingPlanned, newCode, PENDING_PATH } from './pending.ts';
 import type { Pending } from './pending.ts';
+import { skeletonIssues } from './pipeplan.ts';
+import { coverageProblems } from './promises.ts';
+import { requireCompleted } from './proof.ts';
 import { summaryOf } from './summary.ts';
 
 /** Write the request, replacing any that is waiting. Returns what to tell whoever asked. Throws, in plain words, if it cannot be asked for now. */
@@ -24,6 +27,8 @@ export function requestApproval(ctx: Ctx, kind: string): string {
     if (ctx.plan === null) throw new Error('There is no plan (plan/plan.json), so there is nothing to freeze yet.');
     const missing = missingPlanned(ctx.root, ctx.plan);
     if (missing.length > 0) throw new Error(`${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} in the plan but not on disk, so the plan cannot be frozen yet.`);
+    const issues = [...skeletonIssues(ctx, ctx.plan), ...coverageProblems(ctx)];
+    if (issues.length) throw new Error('Cannot freeze. ' + issues.join(' '));
   }
   if (kind === 'flips') {
     if (ctx.plan === null) throw new Error('There is no plan, so there is nothing to flip.');
@@ -36,6 +41,7 @@ export function requestApproval(ctx: Ctx, kind: string): string {
     const left = unticked(text);
     if (left.length > 0) throw new Error(`Still unticked: ${left.join(', ')}.`);
   }
+  if (kind === 'flips' || kind === 'cutover') requireCompleted(ctx);
   // One hold of the lock for all of it (R76): until the request is in the guard's record, a hook's check would move it aside as a stranger.
   withLock(ctx.root, () => {
     const fingerprints = fingerprintsFor(ctx, kind);

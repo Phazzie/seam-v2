@@ -4,7 +4,7 @@
 import { parsePlan } from '../formats/plan.ts';
 import { weakened } from '../pipeline/reopen.ts';
 import type { Ctx } from '../types.ts';
-import { readJson } from './pipeio.ts';
+import { readJson, readText } from './pipeio.ts';
 import { showFreezePage } from './pipeplan.ts';
 import { KIND_WORDS } from './moves.ts';
 import type { Kind } from './moves.ts';
@@ -35,6 +35,10 @@ export function summaryOf(ctx: Ctx, kind: Kind, fingerprints: Record<string, str
     lines.push(`The plan has ${plural(ctx.plan.seams.length, 'seam')} and ${plural(files, 'file')}.`);
   } else {
     lines.push('There is no plan yet.');
+  }
+  if (kind === 'features') {
+    const features = readText(ctx.root, 'plan/FEATURES.md');
+    lines.push(features?.trim() ? 'Features for review\n' + features.trim() : 'No feature list has been supplied.');
   }
   if (kind === 'edit') return [...lines, ...EDIT_NOTE].join('\n');
   if (kind === 'freeze' && ctx.plan !== null) lines.push(showFreezePage(ctx));

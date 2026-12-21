@@ -3,6 +3,7 @@
 // crashed, or the builder used another tool) stays only when it keeps the lock and the code rules, checked here;
 // otherwise it is put back. That check needs the TypeScript parser, which is heavy, so it is loaded here and only
 // here, and only for such a change. A file over 2 MB, or one that is not valid text, is not parsed.
+import { placePlanPath } from '../pipeline/place.ts';
 import { readFileSync, statSync } from 'node:fs';
 import { relative } from 'node:path';
 import { normalize } from '../lib/text.ts';
@@ -22,7 +23,7 @@ export const isTurnBuilder = (ctx: Ctx, input: HookInput): boolean =>
 /** The builder's file as a path from the repo root (folded), or null when nobody has a turn. */
 export function turnKey(ctx: Ctx): string | null {
   const { file } = ctx.state.turn;
-  return file === null ? null : fold(rel(resolveReal(ctx.root, '.'), resolveReal(ctx.root, file)) ?? file);
+  return file === null ? null : fold(rel(resolveReal(ctx.root, '.'), resolveReal(ctx.root, placePlanPath(ctx.root, ctx.appRoot, file))) ?? file);
 }
 
 const READABLE = new TextDecoder('utf-8', { fatal: true });

@@ -4,6 +4,7 @@ import type { Plan } from '../formats/plan.ts';
 import type { Lock } from '../formats/lock.ts';
 import { checkAgainstLock } from '../lib/lockcheck.ts';
 import { codeRuleProblems } from '../lib/rules.ts';
+import { SKELETON_THROW } from './skeleton.ts';
 import { findPlanned } from './planfiles.ts';
 
 /** One promise's result, as the test run reported it. */
@@ -45,6 +46,7 @@ export function gradeFile(path: string, text: string, lock: Lock, plan: Plan, re
     ...checkAgainstLock(lockKey, text, lock, plan).map((problem) => `${path} ${problem}`),
     ...codeRuleProblems(path, text).map((problem) => `${path} ${problem}`),
   ];
+  if (text.includes(SKELETON_THROW)) problems.push(path + ' still contains an unimplemented skeleton.');
   const expected = findPlanned(plan, path)?.file.promises ?? [];
   const failed: PromiseResult[] = [];
   for (const promise of expected) {

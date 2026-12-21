@@ -6,7 +6,7 @@ The full reasoning is in the design doc
 this page is the guided tour.
 
 > **Status:** the guard and the stage 2–4 scripts are in the repo. The scripts were proved
-> by tests that fill in the answers themselves. A live Claude session and the real approval
+> by tests that exercise the CLI, run Vitest and simulate agent replies. A live Claude session and the real approval
 > window were not part of that proof. The [build stages](#build-stages) section says what
 > each stage covers.
 
@@ -49,7 +49,7 @@ guard sits underneath as a seatbelt: it blocks shortcuts and logs them in plain 
 
 ## Getting started
 
-**New app:** open Claude Code in an empty folder and type `/seam-v2:start`.
+**New app:** open Claude Code in an empty folder and ask Claude to run `seam init`.
 
 **Existing app (rebuild it properly):** open Claude Code in that app's repo and type
 `/seam-v2:start`. It asks:
@@ -117,15 +117,10 @@ files at this point.
 
 ### 6. Tests
 
-The main AI writes the tests, each labelled with the promise it checks. Then:
-- the checker confirms each test really checks its promise, and that every promise has a test;
-- a script confirms no test is skipped and every test actually checks something;
-- a script runs them against the skeletons: **every test must fail**, because nothing is
-  built yet;
-- a script also runs them against "hollow" versions that return empty answers: tests must
-  fail there too, so a test that only checks "it didn't crash" is caught. Honest
-  "empty case" tests ("shows nothing when logged out") are marked as exceptions and listed
-  for you.
+Write tests with literal titles beginning with a promise ID. Install Vitest locally.
+Run `seam check-tests --run` before requesting approval. The freeze checks the plan's
+skeletons and named test declarations. Grading runs Vitest against the implementation
+and both controls. See [checking a build](VERIFICATION.md) for the exact rules and limits.
 
 ### 7. Freeze
 
@@ -140,7 +135,7 @@ After you approve, a script records a fingerprint of everything that was frozen:
 header, steps and signatures, plus the plan, contracts, tests, saved answers and config
 files.
 
-### 8. Build (can run overnight)
+### 8. Build with the main session
 
 Files are built one at a time, in build order:
 
@@ -148,7 +143,7 @@ Files are built one at a time, in build order:
    gets that file and its promises, and nothing else to do.
 2. It writes the code under each step. It can check its file for type errors as often as it
    likes.
-3. When it says it's done, the guard runs that file's tests. If one fails, the builder is told
+3. After a builder finishes, run `seam grade` to execute its tests. If one fails, the builder is told
    which promise failed and what came out (never the test code), and tries again. A file gets
    two tries, or three when three or more other files import it.
 4. The **describer** reads a comment-stripped copy of the code and says what it does.
@@ -275,4 +270,4 @@ small practice app before the next one starts.
 | 3 | The build loop: builder, describer, checker, parking | scripts in the repo; a file gets 2 tries, or 3 when three or more files import it. An overnight Claude run was not done |
 | 4 | Probes, mocks, flips, cutover, the pull-request check | scripts in the repo. A mutating probe only runs from a real terminal. `seam pr` writes a page and does not call GitHub |
 
-The describer and the checker are instructions `seam next` prints. The session passes their answer back with `seam note` and `seam verdict`. The script hashes the file it marks done. It does not start a model itself.
+The describer and the checker are instructions `seam next` prints. The session passes their answer back with `seam note` and `seam verdict`. The script records the source and lock fingerprint with the test and review evidence. The coordinator starts the models.

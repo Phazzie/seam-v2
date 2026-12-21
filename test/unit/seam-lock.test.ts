@@ -1,3 +1,4 @@
+import { PRACTICE_TESTS } from '../helpers/code.ts';
 // R76: a seam script that changes protected files does all of it under ONE hold of the project lock (`.seam/.lock`), and the
 // tamper check settles under the same lock. If the lock were let go between two steps (writing lock.json, then taking the
 // snapshot that records it), a hook running at that moment could look at the new lock.json, find it different from the guard's
@@ -65,7 +66,7 @@ beforeEach(() => {
 });
 
 const skeletons = (): Record<string, string> => {
-  const files: Record<string, string> = {};
+  const files: Record<string, string> = { 'tests/plan.test.ts': PRACTICE_TESTS };
   for (const path of [TOTAL, 'src/greeting/Greeting.tsx']) {
     const { seam, file } = planFile(path);
     files[path] = skeleton(seam, file);

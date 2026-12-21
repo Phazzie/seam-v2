@@ -2,6 +2,8 @@
 // left, what the guard has said no to, when it was not watching, why a run is stopped, and what is waiting for the owner.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { loadRun } from '../formats/run.ts';
+import { frozenInputs, proofKey } from './proof.ts';
 import { LOG_PATH } from '../lib/log.ts';
 import { HEARTBEAT_GAP_MS, readHeartbeat } from '../lib/heartbeat.ts';
 import type { Ctx } from '../types.ts';
@@ -42,6 +44,21 @@ function fileLines(ctx: Ctx): string[] {
   } else {
     const planned = plan.seams.flatMap((seam) => seam.files.map((f) => plain(f.path)));
     const done = new Set(state.done.map(plain));
+    if (ctx.lock && done.size) {
+      try {
+        frozenInputs(ctx);
+        const { proofs } = loadRun(ctx.root);
+        for (const file of done) {
+          if (!proofs[file]?.review || proofs[file].key !== proofKey(ctx, file)) {
+            done.delete(file);
+            lines.push('Review required again for ' + file + '.');
+          }
+        }
+      } catch (error) {
+        done.clear();
+        lines.push('Unable to verify completion. ' + (error instanceof Error ? error.message : 'Check the saved records.'));
+      }
+    }
     const parked = new Set(state.parked.map(plain));
     const counted = (set: Set<string>): number => planned.filter((path) => set.has(path)).length;
     const left = planned.filter((path) => !done.has(path) && !parked.has(path)).length;

@@ -1,3 +1,4 @@
+import { PRACTICE_TESTS } from '../helpers/code.ts';
 // R81 (Codex on PR #25, P1): the app folder and the old app are the plan's, and where the plan keeps the default (`appRoot: "."`, no
 // `legacyRoot`) they are .seam/env.json's (from `seam init --app-root` / `--legacy`). The guard's context used that, but writeLock, the
 // freeze (what it fingerprints, what it checks is on disk) and the snapshot still read the plan's "." and looked in the wrong folder.
@@ -79,7 +80,7 @@ describe('effectiveAppRoot and effectiveLegacyRoot', () => {
 
 /** A project whose app is in `app/` (init --app-root app), whose plan keeps `appRoot: "."`, with the planned files, a test and a contract there. */
 async function appInAppFolder(phase: 'tests' | 'build' = 'tests'): Promise<App> {
-  const files: Record<string, string> = { 'app/tests/a.test.ts': 'export const a = 1;\n', 'app/contracts/c.ts': 'export type C = number;\n' };
+  const files: Record<string, string> = { 'app/tests/a.test.ts': PRACTICE_TESTS, 'app/contracts/c.ts': 'export type C = number;\n' };
   for (const path of [TOTAL, GREETING]) {
     const { seam, file } = planFile(path);
     files[`app/${path}`] = skeleton(seam, file);

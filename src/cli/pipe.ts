@@ -21,7 +21,7 @@ export async function runPipe(ctx: Ctx, command: string, args: readonly string[]
     case 'next':
     case 'resume': return offerNext(ctx);
     case 'claim': return claimTurn(ctx, args[0]);
-    case 'grade': return gradeOffered(ctx, args);
+    case 'grade': return gradeOffered(ctx);
     case 'note': return recordNote(ctx, args[0], args.slice(1));
     case 'verdict': return recordVerdict(ctx, args[0], args.slice(1));
     case 'probe': return probeServices(ctx, args);

@@ -7,6 +7,8 @@ import { loadLock } from '../formats/lock.ts';
 import { atomicWrite } from '../lib/atomic.ts';
 import { loadRun } from '../formats/run.ts';
 import { withLock } from '../lib/store.ts';
+import { requireCompleted } from './proof.ts';
+import { runPromises } from './verify.ts';
 import { ciProblems } from '../pipeline/ci.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import { checklist, tick, unticked } from '../pipeline/cutover.ts';
@@ -14,7 +16,7 @@ import { flipBlock } from '../pipeline/flip.ts';
 import { asJson, fixtureModule, fixtureName, fixturePath } from '../pipeline/fixtures.ts';
 import { commitArgv } from '../pipeline/git.ts';
 import { mockText } from '../pipeline/mocks.ts';
-import { plannedFiles } from '../pipeline/planfiles.ts';
+import { buildable, plannedFiles } from '../pipeline/planfiles.ts';
 import { runProbe, servicesOf } from '../pipeline/probe.ts';
 import { SKELETON_THROW } from '../pipeline/skeleton.ts';
 import { styleProblems } from '../pipeline/style.ts';
@@ -51,7 +53,7 @@ export async function probeServices(ctx: Ctx, args: readonly string[]): Promise<
     for (const outcome of outcomes) {
       const service = services.find((item) => item.address === outcome.address);
       let saved = '';
-      if (outcome.called && service !== undefined && asJson(outcome.body) !== null) {
+      if (outcome.called && outcome.status >= 200 && outcome.status < 300 && service !== undefined && asJson(outcome.body) !== null) {
         const name = fixtureName(outcome.address);
         saved = fixturePath(service.seam, name);
         save(ctx, saved, fixtureModule(name, outcome.body));
@@ -118,6 +120,7 @@ export function writeCutover(ctx: Ctx): string {
   if (ctx.plan === null) throw new Error('There is no plan.');
   const plan = ctx.plan;
   const ids = plan.seams.map((seam) => seam.id);
+  requireCompleted(ctx);
   const done = new Set(ids.filter((id) => {
     const files = plannedFiles(plan).filter((item) => item.seam.id === id && item.file.kind !== 'config').map((item) => item.file.path);
     return files.every((path) => ctx.state.done.includes(path));
@@ -138,6 +141,10 @@ export function runCi(ctx: Ctx): string {
   const tests = listFiles(ctx.root, 'tests').filter((path) => path.endsWith('.ts') || path.endsWith('.tsx')).map((path) => ({ path, text: readText(ctx.root, path) ?? '' }));
   const problems = ciProblems({ plan: ctx.plan, lock, files, keys, tests });
   if (problems.length > 0) throw new Error(`The pull-request check failed:\n${problems.map((problem) => `  ${problem}`).join('\n')}`);
+  requireCompleted(ctx);
+  const ids = buildable(ctx.plan).flatMap(({ file }) => file.promises.map(p => p.id));
+  runPromises(ctx, ids, undefined, true);
+  requireCompleted(ctx);
   return 'The pull-request check passed.';
 }
 

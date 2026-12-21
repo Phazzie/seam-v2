@@ -5,6 +5,7 @@ import { rel, resolveReal } from '../lib/paths.ts';
 import type { Plan } from '../formats/plan.ts';
 import { loadRun } from '../formats/run.ts';
 import { atomicWrite } from '../lib/atomic.ts';
+import { normalize } from '../lib/text.ts';
 import { logLine } from '../lib/log.ts';
 import { contractProblems } from '../lib/rules.ts';
 import { updateStateLocked, withLock } from '../lib/store.ts';
@@ -18,7 +19,7 @@ import { plannedFiles } from '../pipeline/planfiles.ts';
 import { servicesOf } from '../pipeline/probe.ts';
 import { skeletonsOf } from '../pipeline/skeleton.ts';
 import { surveyGaps } from '../pipeline/survey.ts';
-import { testProblems } from '../pipeline/testscan.ts';
+import { coverageProblems } from './promises.ts';
 import { parseTrace, uncovered } from '../pipeline/trace.ts';
 import { vagueSteps } from '../pipeline/vague.ts';
 import type { Ctx } from '../types.ts';
@@ -81,11 +82,25 @@ export function destination(ctx: Ctx, planPath: string): string {
   return key;
 }
 
-/** The plan's problems, or a sentence that it checks out. */
+function planIssues(ctx: Ctx, plan: Plan): string[] {
+  return [...vagueSteps(plan), ...orderProblems(plan), ...placementIssues(ctx, plan),
+    ...contractIssues(ctx), ...featureIssues(ctx, plan), ...legacyIssues(ctx)];
+}
+
+/** Refuse a substituted header, changed promise or prefilled body before locking the plan. */
+export function skeletonIssues(ctx: Ctx, plan: Plan): string[] {
+  return skeletonsOf(plan).flatMap(({ path, text }) => {
+    const source = readText(ctx.root, destination(ctx, path));
+    // An older version of the template used the shorter placeholder.
+    const actual = normalize(source ?? '').replaceAll("throw new Error('Not built yet');", "throw new Error('SKELETON: not built yet');");
+    return actual.trimEnd() === text.trimEnd() ? [] : [path + ' differs from its planned skeleton.'];
+  });
+}
+
 export function checkPlan(ctx: Ctx): string {
-  const plan = planOf(ctx);
-  const problems = [...vagueSteps(plan), ...orderProblems(plan), ...placementIssues(ctx, plan), ...contractIssues(ctx), ...featureIssues(ctx, plan), ...legacyIssues(ctx)];
-  return problems.length === 0 ? 'The plan checks out.' : `The plan has problems:\n${problems.map((problem) => `  ${problem}`).join('\n')}`;
+  const issues = planIssues(ctx, planOf(ctx));
+  if (issues.length) throw new Error('The plan has problems. ' + issues.join(' '));
+  return 'The plan checks out.';
 }
 
 /** Write every skeleton. Only in the skeleton phase, and only the files the plan says a builder will fill. */
@@ -108,12 +123,15 @@ export function writeSkeletons(ctx: Ctx): string {
 /** Move to the next phase when the script's checks pass. Freeze, flips and cutover stay with the owner. */
 export function advancePhase(ctx: Ctx): string {
   const plan = ctx.plan;
+  const probes = loadRun(ctx.root).probes;
   const move = advance({
     phase: ctx.state.phase,
     hasServices: plan !== null && servicesOf(plan).length > 0,
-    probesDone: plan === null || servicesOf(plan).filter((service) => !service.mutating).every((service) => loadRun(ctx.root).probes.some((probe) => probe.address === service.address)),
-    planOk: plan !== null && checkPlan(ctx) === 'The plan checks out.',
-    skeletonsWritten: plan !== null && skeletonsOf(plan).every((file) => readText(ctx.root, placePlanPath(ctx.root, ctx.appRoot, file.path)) !== null),
+    probesDone: plan === null || servicesOf(plan).filter((service) => !service.mutating).every((service) => probes.some((probe) =>
+      probe.address === service.address && probe.status >= 200 && probe.status < 300 &&
+      probe.saved !== '' && !!readText(ctx.root, probe.saved)?.trim())),
+    planOk: plan !== null && (ctx.state.phase !== 'plan2' || !planIssues(ctx, plan).length),
+    skeletonsWritten: plan !== null && (ctx.state.phase !== 'skeleton' || !skeletonIssues(ctx, plan).length),
   });
   if (!move.ok) throw new Error(move.said);
   withLock(ctx.root, () => {
@@ -126,9 +144,10 @@ export function advancePhase(ctx: Ctx): string {
 /** The static test check, plus the skeleton and hollow runs when a runner is given. */
 export async function checkTests(ctx: Ctx, run?: ExamRunner): Promise<string> {
   const plan = planOf(ctx);
-  const problems = listFiles(ctx.root, 'tests').filter((path) => /\.(?:tsx|ts|jsx|js)$/.test(path)).flatMap((path) => testProblems(path, readText(ctx.root, path) ?? ''));
-  if (run !== undefined) problems.push(...await examProblems(plan, loadRun(ctx.root).exemptions, run));
-  return problems.length === 0 ? 'The tests check out.' : `The tests have problems:\n${problems.map((problem) => `  ${problem}`).join('\n')}`;
+  const problems = coverageProblems(ctx);
+  if (!problems.length && run !== undefined) problems.push(...await examProblems(plan, loadRun(ctx.root).exemptions, run));
+  if (problems.length) throw new Error('The tests have problems. ' + problems.join(' '));
+  return 'The tests check out.';
 }
 
 /** The plain-English freeze page. */

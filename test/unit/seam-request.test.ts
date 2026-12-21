@@ -17,7 +17,7 @@ describe('seam request', () => {
     expect(Object.keys(pending).sort()).toEqual(['code', 'fingerprints', 'kind', 'summary']);
     expect(pending.kind).toBe('freeze');
     expect(pending.code).toMatch(new RegExp(`^[${CODE_ALPHABET}]{4}$`));
-    expect(Object.keys(pending.fingerprints).sort()).toEqual(['plan/plan.json', TOTAL, GREETING].sort());
+    expect(Object.keys(pending.fingerprints).sort()).toEqual(['plan/plan.json', TOTAL, GREETING, 'tests/plan.test.ts'].sort());
     for (const hash of Object.values(pending.fingerprints)) expect(hash).toMatch(/^[0-9a-f]{64}$/);
     expect(pending.summary).toMatch(/freeze/i);
     expect(pending.summary).toContain(TOTAL);

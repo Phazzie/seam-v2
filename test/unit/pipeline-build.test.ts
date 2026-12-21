@@ -66,7 +66,8 @@ describe('grading', () => {
     expect(missing.ok).toBe(false);
     expect(missing.problems.join('\n')).toMatch(/P-pricing-2 has no result/);
     const skeleton = gradeFile(TOTAL, skeletonText(seam, file), lock, plan, passed);
-    expect(skeleton.ok).toBe(true);
+    expect(skeleton.ok).toBe(false);
+    expect(skeleton.problems.join(' ')).toContain('skeleton');
   });
 });
 

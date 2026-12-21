@@ -14,9 +14,10 @@ for planning, the build loop, probes, flips and cutover (`seam check-plan`, `sea
 and the rest of that list). The guard is still the seatbelt. The scripts do the bookkeeping
 and never mark a file done because a model said so.
 
-What this repo's tests proved is the scripts, with the answers filled in by the test rather
-than by Claude. A live Claude session, the real Seam Approve window (a person typing the
-code), and an overnight run were not part of that proof.
+[How to check a build](docs/VERIFICATION.md) covers the required test names, local Vitest installation,
+review sequence and limits. The CLI runs the tests. The session still coordinates the agents and relays
+the description and verdict. A full live Claude session with the Windows approval window and an overnight
+run still need validation.
 
 - **How it works, start to finish:** [docs/PROCESS.md](docs/PROCESS.md)
 - **What the stage 1 trial found, and what to try yourself:** [docs/stage-1-trial.md](docs/stage-1-trial.md)

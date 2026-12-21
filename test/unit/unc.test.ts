@@ -13,7 +13,7 @@ import { project } from '../helpers/project.ts';
 
 const WIN = process.platform === 'win32';
 const REFUSED = /cannot be checked, so it is refused/;
-const addresses = Object.values(networkInterfaces()).flatMap((list) => list ?? []).filter((info) => !info.internal);
+const addresses = Object.values(WIN ? networkInterfaces() : {}).flatMap((list) => list ?? []).filter((info) => !info.internal);
 const ipv4 = addresses.find((info) => info.family === 'IPv4')?.address;
 const ipv6 = addresses.find((info) => info.family === 'IPv6' && !info.address.startsWith('fe80'))?.address;
 
