@@ -30,3 +30,12 @@ test('P-pricing-2 accepts zero', () => expect(total(0, 0)).toBe(0))
 - The main session still launches agents and conveys their responses. Seam checks the evidence sequence and cited source locations. It cannot establish who authored a description or prove that the checker's interpretation is correct.
 - The grade covers named behavior. Separate application builds, browser tests, database checks and live-service checks remain necessary. A matching service test filename alone does not establish a successful live call.
 - The build needs the same project records and dependencies for `seam ci`. No records from one project should be copied into another. A prior build without evidence needs regrading. For older locks missing newly protected inputs, work on a separate copy and re-freeze from the approved blueprint. No automatic migration or rollback after cutover is provided.
+
+## Reviewing a change during the flip
+
+An approved edit can still invalidate an earlier test and review. Use the plan path, including when the app lives in a subfolder.
+
+1. Run `seam design-check start <file>` before a styling pass. The design helper can suggest edits. The owner edits the file in their editor, then accepts the change with `seam edit <path-on-disk>` in their own terminal before the session continues. Include the app folder if running that command from the repository root.
+2. Run `seam design-check <file>` and inspect the diff. This comparison checks the scope of the edit. It does not certify the behavior.
+3. For a changed implementation, run `seam recheck <file>`. It repeats the build tests, skeleton and empty-body checks without giving a builder access. A passing grade opens a new review for that file. Complete the description, note and verdict as in steps 3 and 4 above. If rejected, correct the file and repeat the recheck. The flip stays active.
+4. Repeat for any other stale files, then run `seam ci` and `seam cutover`. The owner must still approve the cutover request.

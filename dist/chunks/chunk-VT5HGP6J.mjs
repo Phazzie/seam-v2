@@ -4,4 +4,4 @@ import { dirname as __seamDirname } from 'node:path';
 const require = __seamCreateRequire(import.meta.url);
 const __filename = __seamFileURLToPath(import.meta.url);
 const __dirname = __seamDirname(__filename);
-var o=["check-plan","skeleton","advance","check-tests","freeze-page","next","claim","grade","note","verdict","resume","probe","mocks","flip-check","design-check","cutover","ci","add","commit","pr"],c=e=>o.includes(e.toLowerCase());export{o as a,c as b};
+var c=["check-plan","skeleton","advance","check-tests","freeze-page","next","claim","grade","recheck","note","verdict","resume","probe","mocks","flip-check","design-check","cutover","ci","add","commit","pr"],o=e=>c.includes(e.toLowerCase());export{c as a,o as b};

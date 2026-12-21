@@ -2,6 +2,9 @@
 // words the main session passes back. Neither one can mark a file done on its own.
 import type { FilePlan } from '../formats/plan.ts';
 import { loadRun } from '../formats/run.ts';
+import { loadState } from '../formats/state.ts';
+import { measureFile } from './measure.ts';
+import { sameFingerprints } from './pending.ts';
 import { updateStateLocked, withLock } from '../lib/store.ts';
 import { checkCitations } from '../pipeline/citations.ts';
 import { reviewPath, withoutComments } from '../pipeline/strip.ts';
@@ -80,7 +83,7 @@ export function recordVerdict(ctx: Ctx, file: string | undefined, words: readonl
     updateStateLocked(ctx.root, ctx.dataDir, (state) => {
       const strikes = (state.strikes[file] ?? 0) + 1;
       run.notes[file] = [...(run.notes[file] ?? []), reason];
-      if (ctx.plan !== null && strikes >= triesFor(ctx.plan, file)) parkFile(ctx, state, run, file);
+      if (state.phase === 'build' && ctx.plan !== null && strikes >= triesFor(ctx.plan, file)) parkFile(ctx, state, run, file);
       else run.tested = run.tested.filter((tested) => tested !== file);
       state.strikes[file] = strikes;
       return state;
@@ -90,4 +93,26 @@ export function recordVerdict(ctx: Ctx, file: string | undefined, words: readonl
   });
   if (!verdict.pass || problems) throw new Error(said);
   return said;
+}
+
+/** Reopen only the requested file for review. Never grant a builder turn or roll back the phase. */
+export function recheck(ctx: Ctx, file: string | undefined): string {
+  if (!file || ctx.state.phase !== 'flip') throw new Error('Use seam recheck <file> during the flip phase.');
+  if (ctx.state.parked.includes(file)) throw new Error('Cannot recheck a parked file.');
+  const prior = loadRun(ctx.root);
+  if (prior.tested.some(path => path !== file)) throw new Error('Finish the pending review with seam next first.');
+  const { before, ids, grade } = measureFile(ctx, file);
+  if (!grade.ok) throw new Error(grade.problems.join('\n'));
+  withLock(ctx.root, () => {
+    const state = loadState(ctx.root);
+    const run = loadRun(ctx.root);
+    if (state?.phase !== 'flip' || state.parked.includes(file) || JSON.stringify(run) !== JSON.stringify(prior)
+      || !sameFingerprints(before, frozenInputs(ctx))) throw new Error('The project changed during verification. Discarded the results.');
+    run.proofs[file] = { key: proofKey(ctx, file), ids };
+    delete run.accounts[file];
+    run.tested = [file];
+    updateStateLocked(ctx.root, ctx.dataDir, current => ({ ...current, done: current.done.filter(path => path !== file) }));
+    keepRun(ctx, run, file + ' passed its tests again. A new review is required.');
+  });
+  return file + ' passed. Run seam next for a fresh description and review.';
 }

@@ -54,7 +54,10 @@ describe('the practice app goes from the plan to cutover', () => {
     expect(await ran(app, ['next'])).toMatch(/Token:/);
     expect(await ran(app, ['claim', 'builder-1'])).toMatch(/Claimed/);
     // A claimed file still containing the throw must fail despite fabricated results.
-    expect((await app.cli(['grade', 'PASS P-pricing-1', 'PASS P-pricing-2'])).exitCode).toBe(1);
+    const failed = await app.cli(['grade', 'PASS P-pricing-1', 'PASS P-pricing-2']);
+    expect(failed.stderr).toContain('P-pricing-1 failed');
+    expect(failed.exitCode).toBe(1);
+    expect((await app.cli(['recheck', TOTAL])).exitCode).toBe(1);
     expect((await app.cli(['ci'])).exitCode).toBe(1);
     await ran(app, ['next']);
     await ran(app, ['claim', 'builder-2']);
@@ -71,7 +74,7 @@ describe('the practice app goes from the plan to cutover', () => {
     expect(await ran(app, ['next'])).toContain(GREETING);
     await ran(app, ['claim', 'builder-3']);
     const greeting = app.read(GREETING).replace("throw new Error('SKELETON: not built yet');",
-      "return {type:'h1', props:{children:'Hello, ' + props.name + '!'}};");
+      "const className = 'old';\n  return {type:'h1', props:{className, children:'Hello, ' + props.name + '!'}};");
     app.writeRaw(GREETING, greeting);
     expect(await ran(app, ['grade'])).toMatch(/passed/);
     await ran(app, ['next']);
@@ -89,6 +92,28 @@ describe('the practice app goes from the plan to cutover', () => {
     await ran(app, ['request', 'flips']);
     await ownerApproves(app);
     expect(loadState(app.root)?.phase).toBe('flip');
+    await ran(app, ['design-check', 'start', GREETING]);
+    const styled = greeting.replace("className = 'old'", "className = 'new'");
+    expect(styled).not.toBe(greeting);
+    app.writeRaw(GREETING, styled);
+    expect(await ran(app, ['design-check', GREETING])).toMatch(/only in styling/);
+    expect((await app.cli(['cutover'])).stderr).toContain('seam recheck');
+    expect((await app.cli(['request', 'cutover'])).exitCode).toBe(1);
+    expect(await ran(app, ['next'])).toContain('recheck');
+    expect((await app.cli(['claim', 'builder-4'])).exitCode).toBe(1);
+    expect((await app.cli(['recheck', 'src/unknown.ts'])).exitCode).toBe(1);
+    app.writeRaw(GREETING, styled.replace("children:'Hello, '", "children:'Bye, '"));
+    expect((await app.cli(['recheck', GREETING])).stderr).toContain('P-greeting-1 failed');
+    app.writeRaw(GREETING, styled);
+    expect(await ran(app, ['recheck', GREETING])).toMatch(/passed/);
+    expect(loadState(app.root)?.done).toEqual([TOTAL]);
+    expect((await app.cli(['cutover'])).exitCode).toBe(1);
+    expect((await app.cli(['verdict', GREETING, 'PASS', ...cites(styled)])).exitCode).toBe(1);
+    expect(await ran(app, ['next'])).toMatch(/Read/);
+    await ran(app, ['note', GREETING, 'It renders the greeting in a styled heading.']);
+    expect(await ran(app, ['next'])).toMatch(/Compare/);
+    await ran(app, ['verdict', GREETING, 'PASS', ...cites(styled)]);
+    expect(await ran(app, ['ci'])).toMatch(/passed/);
     expect(await ran(app, ['cutover'])).toMatch(/ticked/);
     await ran(app, ['request', 'cutover']);
     await ownerApproves(app);
@@ -97,7 +122,7 @@ describe('the practice app goes from the plan to cutover', () => {
     expect(await ran(app, ['add', 'react'])).toMatch(/Added react/);
     expect(await ran(app, ['pr'])).toMatch(/not sent/);
     expect(app.read('.seam/pr.md')).toMatch(/pricing/);
-  }, 120_000);
+  }, 180_000);
 
   test('a design check allows a class name and refuses a logic change', async () => {
     const app = await makeApp({ phase: 'flip', snapshot: true, files: { 'src/view.tsx': '<div className="old" />\n' } });

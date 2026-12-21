@@ -3,7 +3,7 @@
 import { isPipeCommand } from '../pipeline/commands.ts';
 import type { Ctx } from '../types.ts';
 import { claimTurn, gradeOffered, offerNext } from './pipebuild.ts';
-import { recordNote, recordVerdict } from './pipegrade.ts';
+import { recheck, recordNote, recordVerdict } from './pipegrade.ts';
 import { addPackage, commitPaths, designCheck, flipCheck, probeServices, runCi, writeCutover, writeMocks, writePr } from './pipelate.ts';
 import { advancePhase, checkPlan, checkTests, showFreezePage, writeSkeletons } from './pipeplan.ts';
 import { vitestRunner } from './pipeexam.ts';
@@ -22,6 +22,7 @@ export async function runPipe(ctx: Ctx, command: string, args: readonly string[]
     case 'resume': return offerNext(ctx);
     case 'claim': return claimTurn(ctx, args[0]);
     case 'grade': return gradeOffered(ctx);
+    case 'recheck': return recheck(ctx, args[0]);
     case 'note': return recordNote(ctx, args[0], args.slice(1));
     case 'verdict': return recordVerdict(ctx, args[0], args.slice(1));
     case 'probe': return probeServices(ctx, args);

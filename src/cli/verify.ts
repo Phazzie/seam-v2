@@ -1,7 +1,7 @@
 // Run local Vitest in a disposable copy. No npx downloads, shell interpolation or live source rewrites.
 // This isolates worktree changes, not hostile code. Only use trusted projects and dependencies.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { z } from 'zod';
@@ -62,7 +62,8 @@ export function runPromises(ctx: Ctx, ids: string[], replace?: { path: string; t
   if (!ids.length) throw new Error('No promises were selected.');
   const files = testFiles(ctx);
   if (!files.length) throw new Error('No mock test files were found.');
-  const root = mkdtempSync(join(tmpdir(), 'seam-evidence-'));
+  // Vitest reports the canonical path, including the long user name behind RUNNER~1 on Windows.
+  const root = mkdtempSync(join(realpathSync.native(tmpdir()), 'seam-evidence-'));
   try {
     const cwd = join(root, 'project');
     mkdirSync(cwd);

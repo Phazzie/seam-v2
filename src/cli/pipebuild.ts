@@ -8,10 +8,8 @@ import type { SeamState } from '../formats/state.ts';
 import { atomicWrite } from '../lib/atomic.ts';
 import { logLine } from '../lib/log.ts';
 import { updateStateLocked, withLock } from '../lib/store.ts';
-import { gradeFile } from '../pipeline/grade.ts';
+import { measureFile } from './measure.ts';
 import { frozenInputs, proofKey } from './proof.ts';
-import { runPromises } from './verify.ts';
-import { verifyControls } from './pipeexam.ts';
 import { sameFingerprints } from './pending.ts';
 import { loadState } from '../formats/state.ts';
 import { findPlanned } from '../pipeline/planfiles.ts';
@@ -61,7 +59,8 @@ export function parkFile(ctx: Ctx, state: SeamState, run: Run, path: string): vo
 
 /** What to do next, and the instructions for that role. `seam resume` uses this same door. */
 export function offerNext(ctx: Ctx): string {
-  if (ctx.state.phase !== 'build') throw new Error(`The build loop runs in the build phase (this project is in the ${ctx.state.phase} phase).`);
+  const flip = ctx.state.phase === 'flip';
+  if (!flip && ctx.state.phase !== 'build') throw new Error(`The build loop runs in the build phase (this project is in the ${ctx.state.phase} phase).`);
   if (ctx.plan === null || ctx.lock === null) throw new Error('The build has no plan or no lock.');
   frozenInputs(ctx);
   // A file edited after review must go through the complete build loop again.
@@ -71,7 +70,10 @@ export function offerNext(ctx: Ctx): string {
   }
   const stale = [...ctx.state.done, ...prior.tested].filter(path => prior.proofs[path]?.key !== proofKey(ctx, path));
   let state = ctx.state;
-  if (stale.length) {
+  if (flip) {
+    const path = prior.tested[0] ?? stale[0];
+    if (path && stale.includes(path)) return 'Run seam recheck ' + path + ' before continuing the review.';
+  } else if (stale.length) {
     withLock(ctx.root, () => {
       for (const path of stale) {
         delete prior.proofs[path];
@@ -102,6 +104,7 @@ export function offerNext(ctx: Ctx): string {
     if (planned === null) throw new Error(`${action.file} is not in the plan.`);
     return `${checkerPrompt(action.file, planned.file, action.account)}\nThen run: seam verdict ${action.file} <PASS or FAIL ...>`;
   }
+  if (flip) return 'Run seam recheck ' + action.file + ' to repeat its tests and review.';
   const token = makeToken();
   withLock(ctx.root, () => {
     const run = loadRun(ctx.root);
@@ -138,16 +141,7 @@ export function gradeOffered(ctx: Ctx): string {
   if (!ctx.plan || !ctx.lock || ctx.state.phase !== 'build') throw new Error('There is nothing to grade until the plan is frozen.');
   const { file: offered, agentId, startedAt } = ctx.state.turn;
   if (!offered || !agentId) throw new Error('A builder must claim the file before grading.');
-  const planned = findPlanned(ctx.plan, offered);
-  if (!planned) throw new Error('The offered file is missing from the plan.');
-  const before = frozenInputs(ctx);
-  const key = destination(ctx, offered);
-  const text = readText(ctx.root, key);
-  if (text === null) throw new Error(offered + ' is missing.');
-  const ids = planned.file.promises.map(p => p.id);
-  const measured = runPromises(ctx, ids);
-  const grade = gradeFile(offered, text, ctx.lock, ctx.plan, measured, key);
-  if (grade.ok) verifyControls(ctx, planned);
+  const { before, ids, grade } = measureFile(ctx, offered);
   withLock(ctx.root, () => {
     const current = loadState(ctx.root);
     if (current?.phase !== 'build' || current.turn.file !== offered || current.turn.agentId !== agentId ||

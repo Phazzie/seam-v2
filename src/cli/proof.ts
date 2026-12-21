@@ -38,7 +38,8 @@ export function requireCompleted(ctx: Ctx): void {
   for (const { file: { path } } of buildable(ctx.plan)) {
     const proof = run.proofs[path];
     if (!ctx.state.done.includes(path) || ctx.state.parked.includes(path) || !proof?.review || proof.key !== proofKey(ctx, path)) {
-      throw new Error(path + ' has no current passing test and review record. Run seam next in the build phase.');
+      const action = ctx.state.phase === 'flip' && !run.tested.includes(path) ? 'recheck ' + path : 'next';
+      throw new Error(path + ' has no current passing test and review record. Run seam ' + action + '.');
     }
   }
 }

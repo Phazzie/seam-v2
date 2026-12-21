@@ -74,5 +74,5 @@ export const PRACTICE_TESTS = [
   "import { Greeting } from '../src/greeting/Greeting';",
   "test('P-pricing-1', () => expect(total(2, 3)).toBe(5));",
   "test('P-pricing-2', () => expect(total(0, 0)).toBe(0));",
-  "test('P-greeting-1', () => expect(Greeting({name:'Ada'})).toEqual({type:'h1', props:{children:'Hello, Ada!'}}));",
+  "test('P-greeting-1', () => expect(Greeting({name:'Ada'})).toMatchObject({type:'h1', props:{children:'Hello, Ada!'}}));",
 ].join('\n');

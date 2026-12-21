@@ -23,6 +23,7 @@ import { styleProblems } from '../pipeline/style.ts';
 import type { Ctx } from '../types.ts';
 import { acceptLocked } from './accept.ts';
 import { keepRun } from './pipebuild.ts';
+import { destination } from './pipeplan.ts';
 import { listFiles, readJson, readText } from './pipeio.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -100,15 +101,16 @@ export function designCheck(ctx: Ctx, args: readonly string[]): string {
   const start = args[0] === 'start';
   const file = start ? args[1] : args[0];
   if (file === undefined) throw new Error('seam design-check needs a file, or "start" and a file.');
-  const rel = `.seam/style-before/${file}`;
+  const key = destination(ctx, file);
+  const rel = `.seam/style-before/${key}`;
   if (start) {
-    const text = readText(ctx.root, file);
+    const text = readText(ctx.root, key);
     if (text === null) throw new Error(`${file} is not on disk.`);
     withLock(ctx.root, () => save(ctx, rel, text));
     return `Saved a copy of ${file}. Change only class names and style values, then run seam design-check ${file}.`;
   }
   const before = readText(ctx.root, rel);
-  const after = readText(ctx.root, file);
+  const after = readText(ctx.root, key);
   if (before === null || after === null) throw new Error(`Run seam design-check start ${file} before comparing.`);
   const problem = styleProblems(file, before, after);
   if (problem !== null) throw new Error(problem);

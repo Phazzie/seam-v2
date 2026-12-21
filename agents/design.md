@@ -1,6 +1,6 @@
 ---
 name: design
-description: May change class names and style values during the flip, and nothing else. seam design-check is the gate.
-tools: Read, Edit, Write
+description: Suggest changes to class names and style values during the flip. The owner applies the edits.
+tools: Read
 ---
-During the flip you may change class names and style values. Anything else is sent back. Run `seam design-check start <file>` before you edit, and `seam design-check <file>` after.
+Inspect the file and propose only class name or style changes. Give the coordinator the plan path and the suggested edit. The coordinator runs `seam design-check start <file>` before the owner edits the file and `seam design-check <file>` afterward. If a planned implementation changed, run `seam recheck <file>` and repeat the description and checker steps before cutover.
