@@ -23,7 +23,7 @@ run still need validation.
 - **What the stage 1 trial found, and what to try yourself:** [docs/stage-1-trial.md](docs/stage-1-trial.md)
 - **Full design and reasoning:** [docs/superpowers/specs/2026-11-25-seam-v2-design.md](docs/superpowers/specs/2026-11-25-seam-v2-design.md)
 
-Claude Code only. Apps are built with TypeScript, Zod and Vitest. Windows first.
+Claude Code is the primary host. The other adapters below have simulated hook tests. Apps are built with TypeScript, Zod and Vitest. Windows first.
 
 ## Install it on your computer
 
@@ -105,11 +105,23 @@ During the build, a file gets two tries, or three when three or more other files
 
 ## Claude, Codex, Gemini, and Grok
 
-The guard decides the same way for each of them. Claude Code loads `hooks/hooks.json`. The other three call `node dist/hook.mjs` from the snippets in `hosts/`:
+Claude Code loads `hooks/hooks.json` from the plugin folder. For a different host, run one of the following commands from the Seam V2 checkout. Each prints JSON with the full path to its launcher. The commands leave existing settings untouched.
 
-- Codex: `hosts/codex/hooks.json`. A patch that updates one file is checked as an edit of that file. A patch that names two files is refused.
-- Gemini Code: `gemini-plugin/`. Copy `settings.json` into `.gemini/settings.json`. `write_file`, `replace`, `read_file`, `glob`, `grep_search`, `list_directory`, and `run_shell_command` are read as the guard's own tools. A denial is `decision` and `reason`.
-- Grok in Cursor: `cursor-plugin/`. Cursor renames the shell tool to `Shell` and blocks on `permission: deny`. Copy `hosts/cursor/hooks.json` to the project's `.cursor/hooks.json` as well, so a crash denies the call. Grok's own terminal, outside Cursor, still uses `hosts/grok/seam.json` copied to `.grok/hooks/seam.json`.
+```sh
+node hosts/render.mjs codex
+node hosts/render.mjs cursor
+node hosts/render.mjs gemini
+node hosts/render.mjs grok
+```
+
+Merge the printed entries with your host's existing hooks. The JSON under `hosts/` contains repo-relative templates. Copying them directly into another project can make the host look for Seam in the app. Regenerate the settings after moving the plugin. Keep the whole checkout, including its launchers and `dist/`, together. If you set `SEAM_HOME`, point it to this same checkout.
+
+- Codex uses the Codex hooks settings. A patch that updates one file is checked as an edit of that file. A patch that names two files is refused.
+- Cursor uses `.cursor/hooks.json` alongside the [Cursor plugin](cursor-plugin/README.md). Keep the `failClosed` setting. Use this adapter for Grok in Cursor.
+- Gemini uses `.gemini/settings.json`. Its launcher translates the host's tool names and denial format.
+- Grok's own terminal uses `.grok/hooks/seam.json`.
+
+Codex and standalone Grok use the same launcher as Cursor to look up the data directory recorded by `seam init`. The guard chooses the response format from the host request and environment. Tests run the printed commands in a separate project and verify that a report is allowed and an agent asking for approval is denied. Verify the wiring in your actual host before relying on it.
 
 The ChatGPT, Gemini, and Grok websites do not call this program before an edit, so the guard cannot run there. A builder write still needs the app to send the agent id that `seam claim` recorded.
 
