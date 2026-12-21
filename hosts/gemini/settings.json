@@ -3,13 +3,13 @@
     "BeforeTool": [
       {
         "matcher": "write_file|replace|read_file|glob|grep_search|list_directory|run_shell_command",
-        "hooks": [{ "type": "command", "name": "seam", "command": "node dist/hook.mjs", "timeout": 30000 }]
+        "hooks": [{ "type": "command", "name": "seam", "command": "node gemini-plugin/run.mjs", "timeout": 30000 }]
       }
     ],
     "AfterTool": [
       {
         "matcher": ".*",
-        "hooks": [{ "type": "command", "name": "seam", "command": "node dist/hook.mjs", "timeout": 30000 }]
+        "hooks": [{ "type": "command", "name": "seam", "command": "node gemini-plugin/run.mjs", "timeout": 30000 }]
       }
     ]
   }

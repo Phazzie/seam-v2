@@ -6,6 +6,6 @@ Gemini Code does not load a Cursor plugin or a Claude Code plugin. It reads `.ge
 
 From the seam repo, the command in `settings.json` is `node gemini-plugin/run.mjs`. That script finds `dist/hook.mjs` by walking up from its folder, or from `SEAM_HOME` if you set it.
 
-In another project, copy this `settings.json` to `.gemini/settings.json` and change both commands to `node` plus the full path of this `run.mjs`. Set `SEAM_HOME` to the seam repo.
+For another project, run `node hosts/render.mjs gemini` from the Seam checkout. Merge the printed hooks into `.gemini/settings.json`. If set, `SEAM_HOME` should point to that same checkout.
 
 Gemini's website does not call this program before an edit.

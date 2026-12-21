@@ -3,19 +3,19 @@
     "PreToolUse": [
       {
         "matcher": ".*",
-        "hooks": [{ "type": "command", "command": "node dist/hook.mjs", "timeout": 30, "failClosed": true }]
+        "hooks": [{ "type": "command", "command": "node cursor-plugin/hooks/run.mjs", "timeout": 30, "failClosed": true }]
       }
     ],
     "PostToolUse": [
       {
         "matcher": ".*",
-        "hooks": [{ "type": "command", "command": "node dist/hook.mjs", "timeout": 30, "failClosed": true }]
+        "hooks": [{ "type": "command", "command": "node cursor-plugin/hooks/run.mjs", "timeout": 30, "failClosed": true }]
       }
     ],
     "PostToolUseFailure": [
       {
         "matcher": ".*",
-        "hooks": [{ "type": "command", "command": "node dist/hook.mjs", "timeout": 30, "failClosed": true }]
+        "hooks": [{ "type": "command", "command": "node cursor-plugin/hooks/run.mjs", "timeout": 30, "failClosed": true }]
       }
     ]
   }
