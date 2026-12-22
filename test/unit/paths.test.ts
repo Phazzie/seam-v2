@@ -128,7 +128,7 @@ describe('resolveReal and rel', () => {
   test('is absolute, uses forward slashes and is lower-cased only on Windows', () => {
     expect(plain).toMatch(/^([a-z]:)?\//i);
     expect(plain).not.toContain('\\');
-    expect(plain === plain.toLowerCase()).toBe(WIN);
+    expect(resolveReal(root, 'MixedCase.ts').split('/').at(-1)).toBe(WIN ? 'mixedcase.ts' : 'MixedCase.ts');
     expect(plain.endsWith('/src/pricing/total.ts')).toBe(true);
   });
   test.each(['./src/../src/pricing/total.ts', 'src/./pricing//total.ts'])(

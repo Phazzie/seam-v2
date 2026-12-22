@@ -4,7 +4,7 @@ import { surveyGaps } from '../pipeline/survey.ts';
 import type { Ctx } from '../types.ts';
 import { readText } from './pipeio.ts';
 
-const ignored = new Set(['node_modules', '.git', '.seam', '.next', 'dist', 'build', 'coverage']);
+const ignored = new Set(['node_modules', '.git', '.seam', '.next', '.svelte-kit', 'dist', 'build', 'coverage']);
 
 /** Do not descend into the replacement app, generated trees or directory links. */
 function sourceFiles(root: string, replacement: string, prefix = ''): string[] {
