@@ -13,9 +13,15 @@ import type { HookInput } from '../types.ts';
 import { describeError, internalError, refusal, TOOK_TOO_LONG } from './output.ts';
 import type { HookEvent, HookOutput } from './output.ts';
 
+interface UnsupportedTool {
+  targets: string[];
+  event: HookEvent;
+  reason: string;
+}
+
 /** What the worker is asked to do: decide a request, or count a refusal the main thread made. */
 export type WorkerJob =
-  | { kind: 'run'; raw: string; input: HookInput; env: NodeJS.ProcessEnv }
+  | { kind: 'run'; unsupported?: UnsupportedTool; raw: string; input: HookInput; env: NodeJS.ProcessEnv }
   | { kind: 'record'; root: string; dataDir: string; input: HookInput; event: HookEvent; reason: string };
 
 /** What the worker says back. `note` is for stderr; `root` comes as soon as the project is known. */
@@ -28,6 +34,7 @@ export type WorkerMessage =
 export interface Supervision {
   /** The worker's script (dist/hook-worker.mjs, next to the hook). */
   workerUrl: URL;
+  unsupported?: UnsupportedTool;
   raw: string;
   /** Only the variables the guard reads (see guardEnvVars). */
   env: NodeJS.ProcessEnv;
@@ -112,7 +119,7 @@ export function supervise(s: Supervision): Promise<HookOutput> {
     const resolve = (out: HookOutput): void =>
       resolveOutput(notes.length === 0 ? out : { ...out, note: [...notes, out.note].filter((n) => n !== undefined).join('; ') });
     try {
-      worker = new Worker(s.workerUrl, { workerData: { kind: 'run', raw: s.raw, input: s.input, env: s.env } satisfies WorkerJob });
+      worker = new Worker(s.workerUrl, { workerData: { kind: 'run', unsupported: s.unsupported, raw: s.raw, input: s.input, env: s.env } satisfies WorkerJob });
     } catch (err) {
       resolve(refusal(s.event, internalError(err)));
       return;

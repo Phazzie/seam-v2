@@ -24,7 +24,7 @@ let host: Host = 'claude';
 const eventNow = (): HookEvent => knownEvent ?? sniffEvent(Buffer.concat(received).toString('utf8'));
 
 const printer = makePrinter({ stdout: process.stdout, stderr: process.stderr, exit: (code) => process.exit(code) }, eventNow);
-const finish = (out: HookOutput): void => printer.finish(encodeForHost(host, out));
+const finish = (out: HookOutput): void => printer.finish(encodeForHost(host, out, knownEvent));
 
 async function readStdin(): Promise<string> {
   for await (const chunk of process.stdin) received.push(Buffer.from(chunk));
@@ -48,13 +48,16 @@ async function main(): Promise<void> {
   const turned = normalizeRequest(raw, env);
   host = turned.host;
   if (turned.event !== null) knownEvent = turned.event;
-  if (turned.deny !== undefined) return finish(refusal(turned.event ?? 'PreToolUse', turned.deny));
+  if (turned.deny !== undefined && !turned.targets) return finish(refusal(turned.event ?? 'PreToolUse', turned.deny));
+  const unsupported = turned.deny && turned.targets
+    ? { reason: turned.deny, targets: turned.targets, event: turned.event ?? 'PreToolUse' as const }
+    : undefined;
   const ready = prepare(turned.raw);
   if ('done' in ready) return finish(ready.done);
   knownEvent = ready.event;
   const workerUrl = new URL('./hook-worker.mjs', import.meta.url);
   const timeoutMs = Math.max(1, guard.timeoutMs - (Date.now() - started));
-  finish(await supervise({ workerUrl, raw: turned.raw, env: guardEnvVars(env), input: ready.input, event: ready.event, timeoutMs }));
+  finish(await supervise({ workerUrl, unsupported, raw: turned.raw, env: guardEnvVars(env), input: ready.input, event: ready.event, timeoutMs }));
 }
 
 main().catch((err: unknown) => finish(refusal(eventNow(), internalError(err))));
