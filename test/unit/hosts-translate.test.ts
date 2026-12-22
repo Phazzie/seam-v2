@@ -1,11 +1,16 @@
 // The four coding apps send different JSON. The guard sees one shape, and each app gets its own denial.
 import { encodeForHost, normalizeRequest } from '../../src/hosts/translate.ts';
-import { refusal } from '../../src/guard/output.ts';
+import { refusal, SILENT } from '../../src/guard/output.ts';
 import { describe, expect, test } from 'vitest';
 
 const claude = (over: Record<string, unknown> = {}) => JSON.stringify({
   hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: 'src/a.ts', content: 'x' }, cwd: '/app', ...over,
 });
+
+const patch = (lines: string[]) => normalizeRequest(JSON.stringify({
+  hook_event_name: 'PreToolUse', cwd: '/app', tool_name: 'apply_patch',
+  tool_input: { command: ['*** Begin Patch', ...lines, '*** End Patch', ''].join('\r\n') },
+}));
 
 describe('host translation', () => {
   test('a Claude call is left as the guard already reads it', () => {
@@ -83,6 +88,29 @@ describe('host translation', () => {
     expect(turned.deny).toMatch(/one file at a time/);
   });
 
+  test.each([
+    ['a move', ['*** Update File: a.ts', '*** Move to: b.ts', '@@', '-a', '+b']],
+    ['a delete', ['*** Delete File: a.ts']],
+    ['a deletion without context', ['*** Update File: a.ts', '@@', '-a']],
+    ['a replacement of empty text', ['*** Update File: a.ts', '@@', '-', '+b']],
+    ['a second hunk', ['*** Update File: a.ts', '@@', '-a', '+b', '@@ function example()', '-c', '+d']],
+    ['a second hunk after implicit context', ['*** Update File: a.ts', ' x', '-a', '+b', '@@', '-c', '+d']],
+    ['an unsupported instruction', ['*** Update File: a.ts', '@@', '-a', '+b', '*** Unknown']],
+    ['an empty path', ['*** Add File:   ', '+x']],
+  ] as const)('the guard refuses %s instead of checking a different patch', (_, lines) => {
+    const turned = patch([...lines]);
+    expect(turned.deny).toMatch(/blocked to be safe/);
+    expect(turned.event).toBe('PreToolUse');
+  });
+
+  test('an addition preserves blank lines and treats header-like text as content', () => {
+    const turned = patch(['*** Add File: my file.md', '+*** Update File: literal', '+']);
+    expect(turned.deny).toBeUndefined();
+    expect(JSON.parse(turned.raw)).toMatchObject({
+      tool_name: 'Write', tool_input: { file_path: 'my file.md', content: '*** Update File: literal\n\n' },
+    });
+  });
+
   test('Cursor calls the shell tool Shell, and a blank cwd comes from the workspace', () => {
     const raw = JSON.stringify({
       hook_event_name: 'preToolUse', cwd: '', workspace_roots: ['/work'], tool_name: 'Shell', tool_input: { command: 'npm test' },
@@ -94,6 +122,35 @@ describe('host translation', () => {
     expect(JSON.parse(encodeForHost('cursor', refusal('PreToolUse', 'not your turn')).stdout)).toEqual({
       permission: 'deny', user_message: 'not your turn', agent_message: 'not your turn',
     });
+  });
+
+  test('only a successful Cursor preToolUse gets an explicit allow', () => {
+    expect(encodeForHost('cursor', SILENT, 'PreToolUse')).toEqual({ exitCode: 0, stdout: '{"permission":"allow"}' });
+    const failed = { exitCode: 2, stdout: '' };
+    expect(encodeForHost('cursor', failed, 'PreToolUse')).toEqual(failed);
+    expect(encodeForHost('cursor', SILENT, null)).toEqual(SILENT);
+    for (const host of ['claude', 'codex', 'gemini', 'grok'] as const) {
+      expect(encodeForHost(host, SILENT, 'PreToolUse')).toEqual(SILENT);
+    }
+  });
+
+  test('a patch still gets a native Cursor decision when the tool is called apply_patch', () => {
+    const turned = normalizeRequest(JSON.stringify({
+      hook_event_name: 'preToolUse', cwd: '/work', tool_name: 'apply_patch', tool_input: { command: '' },
+    }));
+    expect(turned.host).toBe('cursor');
+    expect(turned.deny).toBeDefined();
+  });
+
+  test.each(['postToolUse', 'postToolUseFailure'])('Cursor %s sends context after a tool, never permission', (name) => {
+    const turned = normalizeRequest(JSON.stringify({
+      hook_event_name: name, workspace_roots: ['/work'], conversation_id: 'chat', generation_id: 'turn',
+      tool_name: 'Shell', tool_use_id: 'abc123', tool_input: { command: 'npm test' },
+    }));
+    expect(turned.event).toBe('PostToolUse');
+    expect(encodeForHost(turned.host, SILENT, turned.event).stdout).toBe('{}');
+    const warning = refusal('PostToolUse', 'a file was restored');
+    expect(JSON.parse(encodeForHost(turned.host, warning, turned.event).stdout)).toEqual({ additional_context: 'a file was restored' });
   });
 
   test('a Cursor shell event with no project is refused', () => {

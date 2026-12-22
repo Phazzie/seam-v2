@@ -23,7 +23,19 @@ run still need validation.
 - **What the stage 1 trial found, and what to try yourself:** [docs/stage-1-trial.md](docs/stage-1-trial.md)
 - **Full design and reasoning:** [docs/superpowers/specs/2026-11-25-seam-v2-design.md](docs/superpowers/specs/2026-11-25-seam-v2-design.md)
 
-Claude Code is the primary host. The other adapters below have simulated hook tests. Apps are built with TypeScript, Zod and Vitest. Windows first.
+## Which host can run it?
+
+A plugin can give an assistant instructions. Enforcing a rule also requires the host to send its tool calls to Seam before they run. Apps use TypeScript, Zod and Vitest. Owner approvals are Windows-first.
+
+| Host | Install | What to expect |
+| --- | --- | --- |
+| Claude Code | [Local plugin](#install-it-on-your-computer) | Primary host with five agents, hooks, and the CLI. Check the Windows owner approval flow before leaving a build unattended. |
+| [Cursor](cursor-plugin/README.md) | Local plugin or project hooks | Native pre-tool decisions and post-tool checks. The runner has simulated host tests. Verify real builder identity in the editor. |
+| [Codex](docs/OPENAI.md) | Local marketplace or standalone hooks | Review skill and trusted shell and patch hooks on supported clients. Run the setup checks in a disposable project. |
+| ChatGPT | Portable review skill on a supported installation | Compares a blueprint, skeletons, implementation and tests when the files are available. Web chat cannot enforce local writes. |
+| Claude chat | See [Claude plugin support](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) | Ordinary chat does not run the hooks or subagents. Use Claude Code for this package. |
+
+The repository is a local distribution. It has no public marketplace listing. A host that omits tool calls or the claimed builder identity cannot enforce the complete workflow.
 
 ## Install it on your computer
 
@@ -103,9 +115,9 @@ If an implementation changes during the flip, run `seam recheck <file>` and repe
 
 During the build, a file gets two tries, or three when three or more other files import it. After that it is parked, and so is anything waiting on it.
 
-## Claude, Codex, Gemini, and Grok
+## Standalone hook configuration
 
-Claude Code loads `hooks/hooks.json` from the plugin folder. For a different host, run one of the following commands from the Seam V2 checkout. Each prints JSON with the full path to its launcher. The commands leave existing settings untouched.
+Claude Code loads `hooks/hooks.json` from the plugin folder. For a standalone installation, choose one command from the Seam V2 checkout. Skip this step if a plugin already supplies the hooks. Each prints JSON with the full path to its launcher. The commands leave existing settings untouched.
 
 ```sh
 node hosts/render.mjs codex
@@ -116,12 +128,12 @@ node hosts/render.mjs grok
 
 Merge the printed entries with your host's existing hooks. The JSON under `hosts/` contains repo-relative templates. Copying them directly into another project can make the host look for Seam in the app. Regenerate the settings after moving the plugin. Keep the whole checkout, including its launchers and `dist/`, together. If you set `SEAM_HOME`, point it to this same checkout.
 
-- Codex uses the Codex hooks settings. A patch that updates one file is checked as an edit of that file. A patch that names two files is refused.
-- Cursor uses `.cursor/hooks.json` alongside the [Cursor plugin](cursor-plugin/README.md). Keep the `failClosed` setting. Use this adapter for Grok in Cursor.
+- Codex can use project hooks in `.codex/hooks.json`. Within a Seam project, each patch may add one file or make one contiguous edit. Include context for line removals. Moves, file deletions, multiple files and multiple hunks are refused.
+- Cursor uses `.cursor/hooks.json` as an alternative to the [Cursor plugin](cursor-plugin/README.md). Keep the `failClosed` setting. Use this adapter for Grok in Cursor.
 - Gemini uses `.gemini/settings.json`. Its launcher translates the host's tool names and denial format.
 - Grok's own terminal uses `.grok/hooks/seam.json`.
 
-Codex and standalone Grok use the same launcher as Cursor to look up the data directory recorded by `seam init`. The guard chooses the response format from the host request and environment. Tests run the printed commands in a separate project and verify that a report is allowed and an agent asking for approval is denied. Verify the wiring in your actual host before relying on it.
+The standalone Codex and Grok configurations use the same launcher as Cursor to look up the data directory recorded by `seam init`. The guard chooses the response format from the host request and environment. Tests run the printed commands in a separate project and verify that a report is allowed and an agent asking for approval is denied. Verify the wiring in your actual host before relying on it.
 
 The ChatGPT, Gemini, and Grok websites do not call this program before an edit, so the guard cannot run there. A builder write still needs the app to send the agent id that `seam claim` recorded.
 

@@ -10,7 +10,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { readGuardEnv } from './config/env.ts';
 import { whySeamPossible } from './guard/inert.ts';
-import { SILENT } from './guard/output.ts';
+import { refusal, SILENT } from './guard/output.ts';
 import type { WorkerJob, WorkerMessage } from './guard/supervisor.ts';
 
 function post(message: WorkerMessage): void {
@@ -30,9 +30,13 @@ if (job.kind === 'record') {
   post({ kind: 'recorded', failure: recordRefusal(job.root, job.dataDir, job.input, job.event, job.reason) });
 } else {
   const guard = readGuardEnv(job.env);
-  const why = whySeamPossible(job.input, guard.dataDir, { stall: guard.forceInertHang ? busyLoop : undefined });
+  const why = whySeamPossible(job.input, guard.dataDir, {
+    extraTargets: job.unsupported?.targets, stall: guard.forceInertHang ? busyLoop : undefined,
+  });
   if (why === null) {
     post({ kind: 'answer', out: SILENT });
+  } else if (job.unsupported) {
+    post({ kind: 'answer', out: refusal(job.unsupported.event, job.unsupported.reason) });
   } else {
     post({ kind: 'note', text: `a seam project may be involved: ${why}` });
     const { runHook } = await import('./guard/run.ts');

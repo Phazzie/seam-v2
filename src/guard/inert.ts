@@ -30,6 +30,8 @@ const NETWORK_TEXT = /^[\\/]{2}/;
 const EXTENDED_TEXT = /^[\\/]{2}[?.][\\/]/;
 
 export interface InertOptions {
+  /** Every source and destination of a host operation that cannot become one edit. */
+  extraTargets?: string[];
   /** Called first; a test makes it stall, to show that a stall here is cut off by the clock. */
   stall?: () => void;
   /** How a path is made real. Defaults to resolveReal; a test passes one that notices network paths. */
@@ -76,7 +78,7 @@ export function whySeamPossible(input: HookInput, dataDir: string | null, option
   const resolve = options.resolve ?? resolveReal;
   try {
     options.stall?.();
-    const named = targetsOf(input);
+    const named = [...targetsOf(input), ...(options.extraTargets ?? [])];
     const sessionText = [input.cwd, ...named];
     const network = sessionText.find((text) => NETWORK_TEXT.test(text));
     if (network !== undefined) return networkReason(network, 'the path');
