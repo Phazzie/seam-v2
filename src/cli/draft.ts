@@ -2,7 +2,7 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { parsePlan } from '../formats/plan.ts';
-import { hash } from '../lib/text.ts';
+import { hash, normalize } from '../lib/text.ts';
 import { orderProblems } from '../pipeline/order.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import { buildable, plannedFiles } from '../pipeline/planfiles.ts';
@@ -40,7 +40,7 @@ export function draftReport(root: string, command: string) {
   check(root, 'plan/plan.json');
   check(root, 'plan/FEATURES.md');
   const plan = parsePlan(readJson(root, 'plan/plan.json'));
-  const features = readText(root, 'plan/FEATURES.md')!;
+  const features = normalize(readText(root, 'plan/FEATURES.md')!);
   const problems = [...orderProblems(plan), ...vagueSteps(plan)];
   if (!featureLines(features).length) problems.push('Add feature bullets with observable promises.');
   let inventory = '';
@@ -50,10 +50,10 @@ export function draftReport(root: string, command: string) {
     }
     check(root, 'legacy', true);
     check(root, 'plan/inventory.md');
-    inventory = readText(root, 'plan/inventory.md')!;
+    inventory = normalize(readText(root, 'plan/inventory.md')!);
     const lines = featureLines(inventory);
     if (!lines.length) problems.push('Add inventory bullets.');
-    for (const path of routeFiles(sourceFiles(join(root, 'legacy'), null))) {
+    for (const path of survey(join(root, 'legacy')).entryPoints) {
       if (!lines.some(line => mentionsPath(line, path))) problems.push('Missing inventory entry for ' + path);
     }
   }

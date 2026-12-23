@@ -97,6 +97,8 @@ test('ChatGPT survey and preview work in a relocated portable package without in
   mkdirSync(join(legacy, 'src/context'), {recursive: true});
   writeFileSync(join(legacy, 'src/App.tsx'), 'throw Error("do not run")');
   writeFileSync(join(legacy, 'src/context/Pair.ts'), '');
+  mkdirSync(join(legacy, '.history/src'), { recursive: true });
+  writeFileSync(join(legacy, '.history/src/App.tsx'), 'stale copy');
   writeFileSync(join(legacy, '.env'), 'secret');
   const survey = run('survey', legacy);
   expect(survey.status, survey.stderr).toBe(0);

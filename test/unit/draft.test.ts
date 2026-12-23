@@ -27,3 +27,17 @@ test('a preview cannot quietly skip a promise, hide a duplicate file or reorder 
   file.path = '../other.ts';
   expect(render).toThrow(/inside the app/);
 });
+
+test('draft IDs survive a checkout with Windows line endings', () => {
+  const root = scratchDir('line-endings-');
+  const dir = join(root, 'plan');
+  mkdirSync(dir);
+  writeFileSync(join(dir, 'plan.json'), PLAN_TEXT);
+  const id = (end: string) => {
+    writeFileSync(join(dir, 'FEATURES.md'), '- P-pricing-1 Add prices' + end);
+    const result = draftReport(root, 'preview');
+    if (!('draftId' in result)) throw new Error('Missing preview');
+    return result.draftId;
+  };
+  expect(id('\r\n')).toEqual(id('\n'));
+});
