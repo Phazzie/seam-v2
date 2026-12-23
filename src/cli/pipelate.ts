@@ -2,27 +2,24 @@
 // the git steps the main AI is not allowed to run itself.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { loadLock } from '../formats/lock.ts';
 import { atomicWrite } from '../lib/atomic.ts';
-import { loadRun } from '../formats/run.ts';
+import { captures } from '../pipeline/captures.ts';
+import { requireCaptures, requireLive } from './service-proof.ts';
 import { withLock } from '../lib/store.ts';
 import { requireCompleted } from './proof.ts';
 import { runPromises } from './verify.ts';
 import { ciProblems } from '../pipeline/ci.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import { checklist, tick, unticked } from '../pipeline/cutover.ts';
-import { flipBlock } from '../pipeline/flip.ts';
-import { asJson, fixtureModule, fixtureName, fixturePath } from '../pipeline/fixtures.ts';
 import { commitArgv } from '../pipeline/git.ts';
 import { mockText } from '../pipeline/mocks.ts';
 import { buildable, plannedFiles } from '../pipeline/planfiles.ts';
-import { runProbe, servicesOf } from '../pipeline/probe.ts';
 import { SKELETON_THROW } from '../pipeline/skeleton.ts';
 import { styleProblems } from '../pipeline/style.ts';
 import type { Ctx } from '../types.ts';
 import { acceptLocked } from './accept.ts';
-import { keepRun } from './pipebuild.ts';
 import { destination } from './pipeplan.ts';
 import { listFiles, readJson, readText } from './pipeio.ts';
 
@@ -36,40 +33,11 @@ function save(ctx: Ctx, rel: string, text: string): void {
   acceptLocked(ctx, rel);
 }
 
-/** Call every read-only service on the plan. A mutating call runs only with `--mutating` from a real terminal. */
-export async function probeServices(ctx: Ctx, args: readonly string[]): Promise<string> {
-  if (ctx.state.phase !== 'probe') throw new Error(`The probe runs in the probe phase (this project is in the ${ctx.state.phase} phase).`);
-  if (ctx.plan === null) throw new Error('There is no plan, so there is nothing to probe.');
-  const services = servicesOf(ctx.plan);
-  const mutating = args.includes('--mutating');
-  if (mutating && process.stdin.isTTY !== true) throw new Error('A mutating probe changes something, so it only runs from a real terminal.');
-  const allowMutating = new Set(mutating ? services.filter((service) => service.mutating).map((service) => service.address) : []);
-  const outcomes = await runProbe(services, new Set(services.map((service) => service.address)), allowMutating, async (address) => {
-    const response = await fetch(address);
-    return { status: response.status, body: await response.text() };
-  });
-  const lines: string[] = [];
-  withLock(ctx.root, () => {
-    const run = loadRun(ctx.root);
-    for (const outcome of outcomes) {
-      const service = services.find((item) => item.address === outcome.address);
-      let saved = '';
-      if (outcome.called && outcome.status >= 200 && outcome.status < 300 && service !== undefined && asJson(outcome.body) !== null) {
-        const name = fixtureName(outcome.address);
-        saved = fixturePath(service.seam, name);
-        save(ctx, saved, fixtureModule(name, outcome.body));
-      }
-      run.probes = [...run.probes.filter((probe) => probe.address !== outcome.address), { address: outcome.address, status: outcome.called ? outcome.status : 0, saved }];
-      lines.push(outcome.called ? `Called ${outcome.address} (${outcome.status}).` : `Skipped ${outcome.address}: ${outcome.reason}.`);
-    }
-    keepRun(ctx, run, lines.join(' '));
-  });
-  return lines.join('\n');
-}
-
 /** Write a starting mock for each mock file that is still a skeleton, from the first saved fixture of its seam. */
 export function writeMocks(ctx: Ctx): string {
   if (ctx.plan === null) throw new Error('There is no plan.');
+  requireCaptures(ctx);
+  const cases = captures(ctx.plan);
   const mocks = plannedFiles(ctx.plan).filter((item) => item.file.kind === 'mock');
   if (mocks.length === 0) return 'The plan has no mock files.';
   const wrote: string[] = [];
@@ -78,22 +46,15 @@ export function writeMocks(ctx: Ctx): string {
       const key = placePlanPath(ctx.root, ctx.appRoot, item.file.path);
       const current = readText(ctx.root, key);
       if (current !== null && !current.includes(SKELETON_THROW)) continue;
-      const saved = listFiles(ctx.root, `fixtures/${item.seam.id}`).find((path) => path.endsWith('.ts'));
+      const saved = cases.find(c => c.seam === item.seam.id && !c.fault)?.path;
       if (saved === undefined) continue;
       const name = saved.split('/').pop()?.replace(/\.ts$/, '') ?? 'answer';
-      const specifier = `../${saved.replace(/\.ts$/, '')}`;
+      const specifier = './' + relative(dirname(key), saved.slice(0, -3)).replace(/\\/g, '/');
       save(ctx, key, mockText(item.seam.id, item.file, name, specifier));
       wrote.push(item.file.path);
     }
   });
   return wrote.length === 0 ? 'No mock was still a skeleton with a saved fixture.' : `Wrote ${wrote.join(', ')}.`;
-}
-
-/** Whether the flips can be asked for. */
-export function flipCheck(ctx: Ctx): string {
-  if (ctx.plan === null) throw new Error('There is no plan.');
-  const block = flipBlock(ctx.plan, ctx.state, listFiles(ctx.root, 'tests/real'));
-  return block === null ? 'The flips can be asked for. Run seam request flips.' : `${block}.`;
 }
 
 /** Save a copy, or compare the current file with that copy. Only class names and style values may differ. */
@@ -123,6 +84,7 @@ export function writeCutover(ctx: Ctx): string {
   const plan = ctx.plan;
   const ids = plan.seams.map((seam) => seam.id);
   requireCompleted(ctx);
+  requireLive(ctx);
   const done = new Set(ids.filter((id) => {
     const files = plannedFiles(plan).filter((item) => item.seam.id === id && item.file.kind !== 'config').map((item) => item.file.path);
     return files.every((path) => ctx.state.done.includes(path));

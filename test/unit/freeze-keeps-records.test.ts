@@ -21,6 +21,8 @@ const sha = (text: string): string => createHash('sha256').update(text).digest('
 async function waitingFreeze(): Promise<{ app: App; code: string }> {
   const app = await appIn('tests');
   app.writeRaw('old/page.html', '<p>old</p>');
+  app.writeRaw('plan/FEATURES.md', '- Serve the greeting P-greeting-1');
+  app.writeRaw('plan/inventory.md', '- page.html displays a greeting P-greeting-1');
   app.writeRaw('.claude/settings.json', '{"a":1}\n');
   app.writeRaw('.seam/env.json', JSON.stringify({ dataDir: app.dataDir, legacyRoot: 'old' }));
   snapshotProtected(ctxOf(app));

@@ -5,7 +5,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpat
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { z } from 'zod';
-import { testEnvironment } from '../config/verify.ts';
+import { networkEnvironment } from '../config/network.ts';
+import type { Capture } from '../pipeline/captures.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import type { PromiseResult } from '../pipeline/grade.ts';
 import type { Ctx } from '../types.ts';
@@ -62,6 +63,32 @@ export function runPromises(ctx: Ctx, ids: string[], replace?: { path: string; t
   if (!ids.length) throw new Error('No promises were selected.');
   const files = testFiles(ctx);
   if (!files.length) throw new Error('No mock test files were found.');
+  const args = ['--exclude=**/real/**'];
+  if (!all) args.push('--testNamePattern=(?:^|\\s)(?:' + ids.join('|') + ')(?:\\s|$)');
+  return execute(ctx, files, args, replace, undefined, (data, cwd, status) => {
+    const measured = results(data, ids, files, cwd);
+    const passed = measured.every(result => result.passed);
+    if (status !== (passed ? 0 : 1) || data.success !== passed) throw new Error('Vitest had a suite or runner failure outside the selected promises.');
+    if (all && data.testResults.some(s => s.assertionResults.some(a => a.status !== 'passed'))) throw new Error('A project test failed or was skipped.');
+    return measured;
+  });
+}
+
+export function runLive(ctx: Ctx, files: string[], targets: Capture[]): void {
+  if (!files.length || !targets.length) throw new Error('No live suite or target.');
+  execute(ctx, files, [], undefined, targets, (data, cwd, status) => {
+    const missing = new Set(files);
+    for (const suite of data.testResults) {
+      const key = relative(cwd, resolve(cwd, suite.name)).replace(/\\/g, '/');
+      if (!missing.delete(key) || !suite.assertionResults.length ||
+          suite.assertionResults.some(a => a.status !== 'passed')) throw new Error('Empty, skipped, failed or unexpected live tests.');
+    }
+    if (missing.size || status !== 0 || !data.success) throw new Error('The live suite did not pass in full.');
+  });
+}
+
+function execute<T>(ctx: Ctx, files: string[], args: string[], replace: {path: string; text: string} | undefined,
+  targets: Capture[] | undefined, check: (data: ReportData, cwd: string, status: number | null) => T): T {
   // Vitest reports the canonical path, including the long user name behind RUNNER~1 on Windows.
   const root = mkdtempSync(join(realpathSync.native(tmpdir()), 'seam-evidence-'));
   try {
@@ -79,16 +106,24 @@ export function runPromises(ctx: Ctx, ids: string[], replace?: { path: string; t
     }
     const binary = dependencies(ctx, cwd);
     const out = join(root, 'results.json');
-    const args = [binary, 'run', '--reporter=json', '--outputFile=' + out, '--maxWorkers=2', '--exclude=**/real/**'];
-    if (!all) args.push('--testNamePattern=(?:^|\\s)(?:' + ids.join('|') + ')(?:\\s|$)');
-    const child = spawnSync(process.execPath, [...args, ...files], { cwd, env: testEnvironment(), encoding: 'utf8', timeout: 90_000 });
-    if (child.error || child.signal || !existsSync(out)) throw new Error('Vitest did not finish with a report. ' + (child.error?.message ?? child.signal ?? child.stderr.slice(-400)));
-    const data = Report.parse(JSON.parse(readFileSync(out, 'utf8')));
-    const measured = results(data, ids, files, cwd);
-    const passed = measured.every(result => result.passed);
-    if (child.status !== (passed ? 0 : 1) || data.success !== passed) throw new Error('Vitest had a suite or runner failure outside the selected promises.');
-    if (all && data.testResults.some(s => s.assertionResults.some(a => a.status !== 'passed'))) throw new Error('A project test failed or was skipped.');
-    return measured;
+    const env = networkEnvironment(root, targets);
+    const flags = ['run', '--reporter=json', '--outputFile=' + out, '--maxWorkers=2'];
+    const child = spawnSync(process.execPath, [binary, ...flags, ...args, ...files], {
+      cwd, env, encoding: 'utf8', timeout: 90_000, windowsHide: true,
+    });
+    const log = env.SEAM_NETWORK_LOG!;
+    if (!targets && existsSync(log)) throw new Error('Seam blocked network access in mock mode.');
+    if (child.error || child.signal || !existsSync(out)) throw new Error('Vitest did not finish with a report.');
+    const parsed = Report.safeParse(JSON.parse(readFileSync(out, 'utf8')));
+    if (!parsed.success) throw new Error('Invalid Vitest report.');
+    const checked = check(parsed.data, cwd, child.status);
+    if (targets) {
+      const hits = new Set(existsSync(log) ? readFileSync(log, 'utf8').split('\n') : []);
+      for (const [i, t] of targets.entries()) {
+        if (!hits.has(String(i))) throw new Error('No live fetch response observed for ' + t.path);
+      }
+    }
+    return checked;
   } finally {
     rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }

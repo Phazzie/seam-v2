@@ -55,6 +55,10 @@ This is the way that was tried and works; a marketplace install was not tried (s
 
 ## Start a project
 
+For an existing app use `/seam-v2:start` in Claude Code. The [workflow](skills/start/SKILL.md)
+guides the session through an inventory, a separate replacement and the approval gates.
+See [setup](docs/PROCESS.md#getting-started) for the folder layout. Live host validation remains open.
+
 Open a terminal in your project's folder (it should be a git repository) and start Claude
 Code there with the plugin loaded, as above. Then ask Claude, in plain words:
 
@@ -171,3 +175,7 @@ npm run typecheck
 shortcut against the real built guard and expecting a refusal. If you change anything in
 `src/`, run `npm run build` first: the tests and Claude Code both run `dist/`, which is
 committed.
+
+## Existing apps and real services
+
+Use the [rebuild and service checks](docs/SERVICES.md) to map the original screens and services to promises, record success and failure fixtures, and run `seam flip-check --real` before each switch. Offline CI never authorizes live access.

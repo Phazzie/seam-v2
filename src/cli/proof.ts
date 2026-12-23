@@ -1,3 +1,4 @@
+import { requireRebuildCoverage } from './inventory.ts';
 // The files tested, reviewed and released must agree. Never trust a caller's PASS line.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -67,6 +68,7 @@ export function proofKey(ctx: Ctx, file: string): string {
 /** Fail closed for old runs, approved edits and stale reviews. */
 export function requireCompleted(ctx: Ctx): void {
   if (!ctx.plan) throw new Error('No plan to verify.');
+  requireRebuildCoverage(ctx);
   frozenInputs(ctx);
   const run = loadRun(ctx.root);
   const currentKey = proofKeys(ctx);
