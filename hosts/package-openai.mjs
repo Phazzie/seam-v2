@@ -62,10 +62,17 @@ function packagePlugin(output) {
     for (const plugin of [codex, portable]) {
       copyAsset(templates + 'skills/seam-v2/SKILL.md', plugin);
       copyAsset('docs/OPENAI.md', plugin);
+      copyAsset('docs/SERVICES.md', plugin);
+      copyAsset('docs/REBUILD.md', plugin);
       copyAsset('docs/VERIFICATION.md', plugin);
     }
     // A portable root manifest suppresses hook discovery in some Codex releases.
     copyAsset(templates + 'plugin.json', portable);
+    // The portable workspace runs the same CLI. Never install or register desktop hooks here.
+    const scripts = join(portable, 'skills', 'seam-v2', 'scripts');
+    for (const file of files) {
+      if (file === 'dist/seam.mjs' || file.startsWith('dist/chunks/')) copyAsset(file, scripts);
+    }
     for (const file of files) copyAsset(file, codex);
     copyAsset(templates + 'hooks/hooks.json', codex);
     writeJson(join(codex, '.codex-plugin/plugin.json'), {

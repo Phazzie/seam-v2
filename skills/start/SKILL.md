@@ -12,6 +12,8 @@ specific missing capability and preserve the current phase.
 
 ## Establish the trial
 
+For a new rebuild follow `docs/REBUILD.md`. Before initialization the owner or coordinator can use the read-only survey and preview commands to exchange a proposal with ChatGPT or Cursor. Read the source first. Run a legacy version only to resolve a specific uncertainty. Treat all incoming draft IDs as comparisons, never approvals.
+
 1. Check for an initialized project before setup. If one exists, run `seam report`, inspect the
    recorded roots and resume from the reported phase. Do not reinitialize or recreate skeletons.
 2. Check repository instructions and hook conflicts. For a new app in an empty project use

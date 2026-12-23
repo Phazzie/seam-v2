@@ -1,0 +1,88 @@
+// Portable, read-only planning. No initialization, project imports, network or approval records.
+import { existsSync, lstatSync } from 'node:fs';
+import { join } from 'node:path';
+import { parsePlan } from '../formats/plan.ts';
+import { hash, normalize } from '../lib/text.ts';
+import { orderProblems } from '../pipeline/order.ts';
+import { placePlanPath } from '../pipeline/place.ts';
+import { buildable, plannedFiles } from '../pipeline/planfiles.ts';
+import { skeletonsOf } from '../pipeline/skeleton.ts';
+import { mentionsPath, routeFiles } from '../pipeline/survey.ts';
+import { featureLines, parseTrace, uncovered } from '../pipeline/trace.ts';
+import { vagueSteps } from '../pipeline/vague.ts';
+import { sourceFiles } from './inventory.ts';
+import { readJson, readText } from './pipeio.ts';
+
+const evidence = 'Draft only. No hooks, approvals, implementation or tests verified.';
+
+function check(root: string, path: string, directory = false): void {
+  const info = lstatSync(join(root, path));
+  if (directory ? !info.isDirectory() : !info.isFile()) throw new Error('Expected an ordinary ' + (directory ? 'directory' : 'file') + ' at ' + path);
+}
+
+function survey(root: string) {
+  const sources = sourceFiles(root, null).filter(path =>
+    /\.(?:[cm]?[jt]sx?|svelte|vue|sql|prisma|graphql|py|go|rs|rb|java|kt|swift|html)$/i.test(path)
+    && !path.split('/').some(part => part.startsWith('.'))).sort();
+  const required = new Set(routeFiles(sources));
+  return {
+    evidence, entryPoints: [...required],
+    reviewManually: sources.filter(path => !required.has(path)),
+    next: 'Read the actual journeys, service calls, storage rules and tests. Record changes before drafting the blueprint.',
+  };
+}
+
+/** Only inspect known inputs. Never follow an application path supplied in the plan to read files. */
+export function draftReport(root: string, command: string) {
+  if (existsSync(join(root, '.seam'))) throw new Error('Use seam report in initialized projects. Keep drafts in a separate workspace.');
+  if (command === 'survey') return survey(root);
+  check(root, 'plan', true);
+  check(root, 'plan/plan.json');
+  check(root, 'plan/FEATURES.md');
+  const plan = parsePlan(readJson(root, 'plan/plan.json'));
+  const features = normalize(readText(root, 'plan/FEATURES.md')!);
+  const problems = [...orderProblems(plan), ...vagueSteps(plan)];
+  if (!featureLines(features).length) problems.push('Add feature bullets with observable promises.');
+  let inventory = '';
+  if (plan.legacyRoot !== null) {
+    if (plan.legacyRoot !== 'legacy' || plan.appRoot !== 'replacement') {
+      throw new Error('Portable rebuild drafts use legacy and replacement as separate roots.');
+    }
+    check(root, 'legacy', true);
+    check(root, 'plan/inventory.md');
+    inventory = normalize(readText(root, 'plan/inventory.md')!);
+    const lines = featureLines(inventory);
+    if (!lines.length) problems.push('Add inventory bullets.');
+    for (const path of survey(join(root, 'legacy')).entryPoints) {
+      if (!lines.some(line => mentionsPath(line, path))) problems.push('Missing inventory entry for ' + path);
+    }
+  }
+  const hasTrace = existsSync(join(root, 'plan/trace.json'));
+  if (hasTrace) check(root, 'plan/trace.json');
+  const trace = hasTrace ? parseTrace(readJson(root, 'plan/trace.json')) : [];
+  problems.push(...uncovered(plan, inventory + '\n' + features, trace));
+  const paths = new Set<string>();
+  for (const { file } of plannedFiles(plan)) {
+    const path = placePlanPath(root, plan.appRoot, file.path).toLowerCase();
+    if (paths.has(path)) problems.push('Duplicate destination ' + path);
+    paths.add(path);
+  }
+  const ids = new Set<string>();
+  const files = buildable(plan);
+  if (!files.length) problems.push('The draft has no buildable files.');
+  for (const { file } of files) {
+    if (!file.exports.length || !file.promises.length) problems.push(file.path + ' needs exports and promises.');
+    for (const { id } of file.promises) {
+      if (ids.has(id)) problems.push('Duplicate promise ' + id);
+      ids.add(id);
+    }
+  }
+  if (problems.length) throw new Error(problems.join('\n'));
+  return {
+    evidence, draftId: hash(JSON.stringify({ plan, inventory, features, trace })),
+    buildOrder: plan.buildOrder,
+    services: plan.seams.map(s => ({ seam: s.id, declared: s.services.map(service => service.name) })),
+    skeletons: skeletonsOf(plan),
+    next: 'Compare declared services with actual dependencies. Confirm scope, contracts and tests through the guarded workflow.',
+  };
+}

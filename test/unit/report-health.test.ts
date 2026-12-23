@@ -21,7 +21,7 @@ describe('heartbeat gaps', () => {
     beat(app, MIN);
     const out = reportOf(app);
     expect(out).toMatch(/\bno gaps?\b/i);
-    expect(out).not.toMatch(/hours?/);
+    expect(out).not.toMatch(/hours?|watching the whole time/);
   });
 
   test('silence that is still going on counts, though no check-in has closed it yet', async () => {
@@ -45,10 +45,11 @@ describe('heartbeat gaps', () => {
     expect(reportOf(app)).toMatch(/\bno gaps?\b/i);
   });
 
-  test('no heartbeat file yet is not an error', async () => {
-    const app = await inPhase('build');
-    expect(() => reportOf(app)).not.toThrow();
-    expect(reportOf(app)).toMatch(/\bno gaps?\b/i);
+  test.each(['setup', 'build'] as const)('no check-in means unverified monitoring during %s', async phase => {
+    const app = await inPhase(phase);
+    const out = reportOf(app);
+    expect(out).toMatch(/no hook check-in recorded/i);
+    expect(out).not.toMatch(/no gaps|watching the whole time/i);
   });
 
   test('many gaps: the latest few, and how many came before', async () => {

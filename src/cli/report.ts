@@ -91,19 +91,20 @@ function blockSection(ctx: Ctx): string[] {
   return [`Blocks: the guard has said no ${plural(blocks, 'time')}. The last ${last.length}:`, ...last.map((line) => `  - ${line}`)];
 }
 
-/** The times the guard was not watching: the gaps in the heartbeat, and silence that is still going on in the build. */
+/** The intervals without a hook check-in: the gaps in the heartbeat, and silence that is still going on in the build. */
 function gapSection(ctx: Ctx, now: Date): string[] {
   const beat = readHeartbeat(ctx.root);
-  const gaps = (beat?.gaps ?? []).map((g) => `gap from ${stamp(new Date(g.from))} to ${stamp(new Date(g.to))} (${spanWords(Date.parse(g.to) - Date.parse(g.from))})`);
-  const silent = beat === null ? 0 : now.getTime() - Date.parse(beat.lastSeen);
+  if (!beat) return ['Monitoring unverified. No hook check-in recorded.'];
+  const gaps = beat.gaps.map((g) => `gap from ${stamp(new Date(g.from))} to ${stamp(new Date(g.to))} (${spanWords(Date.parse(g.to) - Date.parse(g.from))})`);
+  const silent = now.getTime() - Date.parse(beat.lastSeen);
   const going = ctx.state.phase === 'build' && silent > HEARTBEAT_GAP_MS;
   const total = gaps.length + (going ? 1 : 0);
-  if (total === 0) return ['No gaps: the guard has been watching the whole time.'];
+  if (total === 0) return ['No gaps recorded between build check-ins. Hook coverage still needs verification.'];
   const shown = gaps.slice(-GAPS_SHOWN);
-  const lines = [`Heartbeat: ${plural(total, 'gap')}, times the guard was not watching:`];
+  const lines = [`Heartbeat: ${plural(total, 'gap')}, intervals without a hook check-in:`];
   if (gaps.length > shown.length) lines.push(`  - and ${gaps.length - shown.length} earlier`);
   lines.push(...shown.map((line) => `  - ${line}`));
-  if (going && beat !== null) lines.push(`  - gap still going: nothing has checked in for ${spanWords(silent)} (since ${stamp(new Date(beat.lastSeen))})`);
+  if (going) lines.push(`  - gap still going: nothing has checked in for ${spanWords(silent)} (since ${stamp(new Date(beat.lastSeen))})`);
   return lines;
 }
 

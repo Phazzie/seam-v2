@@ -8,7 +8,7 @@ import { readJson, readText } from './pipeio.ts';
 const ignored = new Set(['node_modules', '.git', '.seam', '.next', '.svelte-kit', 'dist', 'build', 'coverage']);
 
 /** Do not descend into the replacement app, generated trees or directory links. */
-function sourceFiles(root: string, replacement: string, prefix = ''): string[] {
+export function sourceFiles(root: string, replacement: string | null, prefix = ''): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
     const path = prefix + entry.name;
