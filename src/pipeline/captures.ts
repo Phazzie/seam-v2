@@ -23,6 +23,7 @@ const sensitive = (key: string) => /secret|token|authorization|cookie|password|a
 
 export function captures(plan: Plan): Capture[] {
   const seen = new Set<string>();
+  const observable = new Set<string>();
   return plan.seams.flatMap(seam => seam.services.flatMap(service => {
     if (!service.fault || !service.keys?.length) throw new Error(seam.id + ' needs success keys and a deliberate fault case. See docs/SERVICES.md.');
     const base = endpoint(service.address);
@@ -43,6 +44,12 @@ export function captures(plan: Plan): Capture[] {
       const key = JSON.stringify([seam.id, url.href, method, body]);
       if (seen.has(key)) throw new Error('Each probe in a seam needs a distinct request.');
       seen.add(key);
+      // The live observer sees response metadata, never request bodies. Reject cases
+      // it cannot distinguish before making a call or freezing an impossible plan.
+      const identity = JSON.stringify([seam.id, url.href, method, status]);
+      if (observable.has(identity)) throw new Error('Ambiguous live targets in ' + seam.id +
+        '. Use a different URL, method, status or seam for each operation.');
+      observable.add(identity);
       const name = (fault ? 'fault_' : 'success_') + id.slice(0, 16);
       return { seam: seam.id, address: url.href, status, keys, bearer, fault, method, body, mutating: service.mutating,
         name, path: fixturePath(seam.id, name), id };

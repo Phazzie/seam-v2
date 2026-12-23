@@ -14,7 +14,11 @@ const deny = () => {
 const connect = net.Socket.prototype.connect;
 net.Socket.prototype.connect = function (...args) {
   const first = Array.isArray(args[0]) ? args[0][0] : args[0];
-  if (typeof first === 'string' || first?.path) return connect.apply(this, args);
+  // Only an explicit local IPC path can pass. A numeric string denotes a TCP port.
+  const pipe = typeof first === 'string' ? first : first?.path;
+  if (typeof pipe === 'string' && Number.isNaN(Number(pipe)) && first?.port === undefined) {
+    return connect.apply(this, args);
+  }
   return deny();
 };
 globalThis.fetch = deny;

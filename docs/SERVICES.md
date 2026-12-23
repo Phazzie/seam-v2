@@ -19,6 +19,8 @@ does not establish behavioral equivalence. Review the mapping with the owner.
 
 Use synthetic data on a test service you control. Each entry in a seam's `services`
 must provide a successful case and a distinct deliberate client error on the same origin.
+Within one seam, every method, URL and expected status combination must be unique.
+Separate operations into different seams if they differ only by JSON body.
 The old address-only format still parses. Complete it before recording new evidence.
 Old frozen projects need an owner-reviewed plan change and fresh evidence.
 

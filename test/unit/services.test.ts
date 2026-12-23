@@ -137,3 +137,30 @@ test('guarded probes cannot be opted into from a piped process', async () => {
   app.writeRaw('plan/plan.json',JSON.stringify(plan));
   expect((await app.cli(['probe','--mutating'])).stderr).toContain('terminal');
 });
+
+test('ambiguous POST operations fail before probing, even with different bodies', async () => {
+  const plan = ctxOf(await project('https://example.test')).plan!;
+  const services = plan.seams[0].services;
+  const first = services[0];
+  first.mutating = true;
+  first.body = { operation: 'translate' };
+  services.push({ ...first, body: { operation: 'judge' },
+    fault: { ...first.fault!, address: 'https://example.test/bad' } });
+  expect(() => captures(plan)).toThrow(/Ambiguous live targets/);
+  services[1].address += '/judge';
+  expect(captures(plan)).toHaveLength(4);
+});
+
+test('mock network guard rejects numeric-string TCP ports before connecting', async () => {
+  const app = await project('https://example.test');
+  app.writeRaw('tests/socket.test.ts', prelude + `
+    import {Socket} from 'node:net';
+    test('P-pricing-1',()=>{
+      const socket = new Socket();
+      socket.on('error',()=>{});
+      try { socket.connect('12345','127.0.0.1'); } catch {} finally { socket.destroy(); }
+      expect(socket.destroyed).toBe(true);
+    });
+  `);
+  expect(() => runPromises(ctxOf(app), ['P-pricing-1'])).toThrow(/blocked network/);
+});

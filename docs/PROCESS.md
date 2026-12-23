@@ -49,26 +49,17 @@ guard sits underneath as a seatbelt: it blocks shortcuts and logs them in plain 
 
 ## Getting started
 
-**New app:** open Claude Code in an empty folder and ask Claude to run `seam init`.
+Load the plugin and run `/seam-v2:start` in Claude Code. This prompts the coordinator
+to check the current phase, identify the original revision and choose a branch or a new
+repository with you. It is a guided workflow. Test your host's hook delivery and agent
+identity before relying on it. The plugin does not automatically grant shell permissions.
 
-**Existing app (rebuild it properly):** open Claude Code in that app's repo and type
-`/seam-v2:start`. It asks:
-
-- **New branch** (the default): the new app is built in a `seam-app/` folder on a branch
-  called `seam/rebuild`, next to the old app. History is kept, and the switch at the end is
-  a pull request.
-- **New repo:** better when the rebuild changes most of the app's technology.
-
-Either way, the old app is never touched. It stays runnable so the plugin can record how it
-really behaves.
-
-Setup also:
-- installs a **"Seam Approve - <project folder name>" shortcut** on your desktop, one for each
-  project (so projects that share the plugin never take over each other's shortcut);
-- lets the plugin's own commands run without Claude Code asking each time, so overnight runs
-  don't stall;
-- shows you any of the repo's existing instructions (`CLAUDE.md`, `AGENTS.md`, hooks) that
-  conflict with the seam rules.
+For a dedicated trial, use a fresh Git workspace with a copy of the original in
+`legacy/` and an empty `replacement/`. Keep tests, contracts, fixtures and the plan at
+the workspace root. Install trusted local dependencies including Vitest before setup.
+Run `seam init --legacy legacy --app-root replacement` and `seam install-shortcut`
+on Windows. Do not reuse a folder containing a previous rebuild. For a new app in an
+empty workspace use `seam init` and skip the survey. On resume use `seam report`.
 
 ## The steps
 

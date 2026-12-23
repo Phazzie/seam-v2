@@ -55,6 +55,10 @@ This is the way that was tried and works; a marketplace install was not tried (s
 
 ## Start a project
 
+For an existing app use `/seam-v2:start` in Claude Code. The [workflow](skills/start/SKILL.md)
+guides the session through an inventory, a separate replacement and the approval gates.
+See [setup](docs/PROCESS.md#getting-started) for the folder layout. Live host validation remains open.
+
 Open a terminal in your project's folder (it should be a git repository) and start Claude
 Code there with the plugin loaded, as above. Then ask Claude, in plain words:
 
