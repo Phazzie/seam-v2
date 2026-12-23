@@ -1,17 +1,22 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "seam-v2",
-  "version": "0.1.0",
-  "description": "Compare a blueprint, skeletons, implementation and tests.",
-  "author": { "name": "Phazzie" },
+  "version": "0.2.0",
+  "description": "Survey an existing app, preview a blueprint and skeletons, and compare a rebuild with its original behavior.",
+  "author": {
+    "name": "Phazzie"
+  },
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Seam V2",
-        "shortDescription": "Check implementation against the planned behavior.",
+        "shortDescription": "Start or resume a source-first rebuild.",
         "developerName": "Phazzie",
         "category": "Developer Tools",
-        "defaultPrompt": ["Compare this project's blueprint, skeletons, implementation and tests. Show me what's missing."]
+        "defaultPrompt": [
+          "Start a rebuild from the original source. Show what must survive, preview the blueprint and identify what still needs execution.",
+          "Compare this project's blueprint, skeletons, implementation and tests. Show me what's missing."
+        ]
       }
     }
   }

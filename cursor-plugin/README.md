@@ -18,3 +18,5 @@ Ask the agent to run `seam report` and then `seam approve` in the project. The r
 The [native hooks](https://cursor.com/docs/hooks) require an explicit `allow` or `deny` before a tool runs. Silence can block an allowed call with `failClosed` enabled. After a tool succeeds or fails, the guard checks for unexpected file changes and can return a warning in `additional_context`.
 
 The tests exercise the runner with simulated Cursor events. A complete build with real Cursor subagents still needs verification, including builder identity and file ownership.
+
+Use the seam-start command for a new source survey or to resume a project. Follow the [shared rebuild handoff](../docs/REBUILD.md) in the full checkout.

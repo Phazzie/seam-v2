@@ -32,7 +32,7 @@ A plugin can give an assistant instructions. Enforcing a rule also requires the 
 | Claude Code | [Local plugin](#install-it-on-your-computer) | Primary host with five agents, hooks, and the CLI. Check the Windows owner approval flow before leaving a build unattended. |
 | [Cursor](cursor-plugin/README.md) | Local plugin or project hooks | Native pre-tool decisions and post-tool checks. The runner has simulated host tests. Verify real builder identity in the editor. |
 | [Codex](docs/OPENAI.md) | Local marketplace or standalone hooks | Review skill and trusted shell and patch hooks on supported clients. Run the setup checks in a disposable project. |
-| ChatGPT | Portable review skill on a supported installation | Compares a blueprint, skeletons, implementation and tests when the files are available. Web chat cannot enforce local writes. |
+| ChatGPT | [Portable rebuild workflow](docs/REBUILD.md) | Survey source and preview skeletons in a Node-enabled workspace. Manual review when execution is unavailable. No desktop hooks in the portable package. |
 | Claude chat | See [Claude plugin support](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) | Ordinary chat does not run the hooks or subagents. Use Claude Code for this package. |
 
 The repository is a local distribution. It has no public marketplace listing. A host that omits tool calls or the claimed builder identity cannot enforce the complete workflow.
