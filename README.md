@@ -171,3 +171,7 @@ npm run typecheck
 shortcut against the real built guard and expecting a refusal. If you change anything in
 `src/`, run `npm run build` first: the tests and Claude Code both run `dist/`, which is
 committed.
+
+## Existing apps and real services
+
+Use the [rebuild and service checks](docs/SERVICES.md) to map the original screens and services to promises, record success and failure fixtures, and run `seam flip-check --real` before each switch. Offline CI never authorizes live access.

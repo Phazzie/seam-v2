@@ -4,7 +4,8 @@ import { isPipeCommand } from '../pipeline/commands.ts';
 import type { Ctx } from '../types.ts';
 import { claimTurn, gradeOffered, offerNext } from './pipebuild.ts';
 import { recheck, recordNote, recordVerdict } from './pipegrade.ts';
-import { addPackage, commitPaths, designCheck, flipCheck, probeServices, runCi, writeCutover, writeMocks, writePr } from './pipelate.ts';
+import { addPackage, commitPaths, designCheck, runCi, writeCutover, writeMocks, writePr } from './pipelate.ts';
+import { flipCheck, probeServices } from './service-proof.ts';
 import { advancePhase, checkPlan, checkTests, showFreezePage, writeSkeletons } from './pipeplan.ts';
 import { vitestRunner } from './pipeexam.ts';
 
@@ -27,7 +28,7 @@ export async function runPipe(ctx: Ctx, command: string, args: readonly string[]
     case 'verdict': return recordVerdict(ctx, args[0], args.slice(1));
     case 'probe': return probeServices(ctx, args);
     case 'mocks': return writeMocks(ctx);
-    case 'flip-check': return flipCheck(ctx);
+    case 'flip-check': return flipCheck(ctx, args);
     case 'design-check': return designCheck(ctx, args);
     case 'cutover': return writeCutover(ctx);
     case 'ci': return runCi(ctx);

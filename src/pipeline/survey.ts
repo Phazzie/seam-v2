@@ -10,8 +10,16 @@ function isKitEntry(file: string): boolean {
   return KIT_ROUTE.test(file) || KIT_HOOK.test(file);
 }
 
+// React SPAs can hide many screens behind one mount point. Include their named
+// phase components, service boundaries and state machines alongside API handlers.
+function isSpaEntry(file: string): boolean {
+  if (/\.(?:test|spec|stories)\.[jt]sx?$/.test(file)) return false;
+  return /(?:^|\/)src\/(?:(?:index|main|App)|(?:components\/phases|services|state|ui|core)\/.+)\.[jt]sx?$/.test(file) ||
+    /^(?:[^/]+\/)?api\/(?!_)[\w./[\]-]+\.[jt]s$/.test(file);
+}
+
 /** A path in prose, a markdown list or a code span must name the whole file. */
-function mentionsPath(text: string, file: string): boolean {
+export function mentionsPath(text: string, file: string): boolean {
   let offset = text.indexOf(file);
   while (offset !== -1) {
     const before = text[offset - 1] ?? '';
@@ -25,7 +33,7 @@ function mentionsPath(text: string, file: string): boolean {
 /** Source entry points, with a consistent separator for the inventory. */
 export function routeFiles(files: readonly string[]): string[] {
   return files.map(file => file.replace(/\\/g, '/')).filter(file =>
-    !file.endsWith('.d.ts') && (APP.test(file) || PAGES.test(file) || isKitEntry(file)));
+    !file.endsWith('.d.ts') && (APP.test(file) || PAGES.test(file) || isKitEntry(file) || isSpaEntry(file)));
 }
 
 /** Existing screen descriptions can still name a unique folder. Pages routes need the actual path. */
@@ -37,7 +45,7 @@ export function surveyGaps(inventory: string, files: readonly string[]): string[
   for (const file of routes) counts.set(folder(file), (counts.get(folder(file)) ?? 0) + 1);
   const words = new Set(text.toLowerCase().split(/[^a-z0-9_-]+/));
   return routes.filter(file => {
-    if (isKitEntry(file)) return !mentionsPath(text, file);
+    if (isKitEntry(file) || isSpaEntry(file)) return !mentionsPath(text, file);
     if (text.includes(file)) return false;
     const name = folder(file);
     return PAGES.test(file) || !name || name === 'app' || counts.get(name) !== 1 || !words.has(name.toLowerCase());

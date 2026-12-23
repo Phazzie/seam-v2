@@ -172,6 +172,8 @@ computer awake. In the morning, `seam report` tells you:
 
 ### 9. Flip
 
+See [Service verification](SERVICES.md) for the required live runs before flips and cutover.
+
 Each seam is switched from its mock to the real service, and must pass its real-service
 tests. **→ Approval 3: you approve the flips together.**
 

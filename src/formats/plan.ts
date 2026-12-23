@@ -31,10 +31,24 @@ export const FilePlanSchema = z.strictObject({
 });
 export type FilePlan = z.infer<typeof FilePlanSchema>;
 
+const probeFields = {
+  address: z.string().min(1),
+  keys: z.array(z.string().min(1)).min(1),
+  body: z.record(z.string(), z.json()).optional(),
+};
+
+const ServiceSchema = z.strictObject({
+  ...probeFields, name: z.string(), mutating: z.boolean(), bearer: z.boolean().optional(),
+  // Old plans remain readable. A new probe or release requires both cases.
+  keys: probeFields.keys.optional(),
+  status: z.number().int().min(200).max(299).optional(),
+  fault: z.strictObject({ ...probeFields, status: z.number().int().min(400).max(499) }).optional(),
+});
+
 export const SeamPlanSchema = z.strictObject({
   id: z.string().regex(SEAM_ID_PATTERN, 'seam ids use lowercase letters, numbers and dashes'),
   name: z.string().min(1),
-  services: z.array(z.strictObject({ name: z.string(), address: z.string(), mutating: z.boolean() })),
+  services: z.array(ServiceSchema),
   files: z.array(FilePlanSchema),
 });
 export type SeamPlan = z.infer<typeof SeamPlanSchema>;

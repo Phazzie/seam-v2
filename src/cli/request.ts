@@ -15,7 +15,8 @@ import { fingerprintsFor, missingPlanned, newCode, PENDING_PATH } from './pendin
 import type { Pending } from './pending.ts';
 import { skeletonIssues } from './pipeplan.ts';
 import { coverageProblems } from './promises.ts';
-import { legacyIssues } from './inventory.ts';
+import { legacyIssues, requireRebuildCoverage } from './inventory.ts';
+import { requireCaptures, requireLive } from './service-proof.ts';
 import { requireCompleted } from './proof.ts';
 import { summaryOf } from './summary.ts';
 
@@ -30,6 +31,7 @@ export function requestApproval(ctx: Ctx, kind: string): string {
   }
   if (kind === 'freeze') {
     if (ctx.plan === null) throw new Error('There is no plan (plan/plan.json), so there is nothing to freeze yet.');
+    requireRebuildCoverage(ctx); requireCaptures(ctx);
     const missing = missingPlanned(ctx.root, ctx.plan);
     if (missing.length > 0) throw new Error(`${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} in the plan but not on disk, so the plan cannot be frozen yet.`);
     const issues = [...skeletonIssues(ctx, ctx.plan), ...coverageProblems(ctx)];
@@ -46,7 +48,7 @@ export function requestApproval(ctx: Ctx, kind: string): string {
     const left = unticked(text);
     if (left.length > 0) throw new Error(`Still unticked: ${left.join(', ')}.`);
   }
-  if (kind === 'flips' || kind === 'cutover') requireCompleted(ctx);
+  if (kind === 'flips' || kind === 'cutover') { requireCompleted(ctx); requireLive(ctx); }
   // One hold of the lock for all of it (R76): until the request is in the guard's record, a hook's check would move it aside as a stranger.
   withLock(ctx.root, () => {
     const fingerprints = fingerprintsFor(ctx, kind);

@@ -16,9 +16,9 @@ import { freezePage } from '../pipeline/page.ts';
 import { orderProblems } from '../pipeline/order.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import { plannedFiles } from '../pipeline/planfiles.ts';
-import { servicesOf } from '../pipeline/probe.ts';
+import { requireCaptures } from './service-proof.ts';
 import { skeletonsOf } from '../pipeline/skeleton.ts';
-import { legacyIssues } from './inventory.ts';
+import { legacyIssues, rebuildIssues } from './inventory.ts';
 import { coverageProblems } from './promises.ts';
 import { parseTrace, uncovered } from '../pipeline/trace.ts';
 import { vagueSteps } from '../pipeline/vague.ts';
@@ -76,7 +76,7 @@ export function destination(ctx: Ctx, planPath: string): string {
 
 function planIssues(ctx: Ctx, plan: Plan): string[] {
   return [...vagueSteps(plan), ...orderProblems(plan), ...placementIssues(ctx, plan),
-    ...contractIssues(ctx), ...featureIssues(ctx, plan), ...legacyIssues(ctx)];
+    ...contractIssues(ctx), ...featureIssues(ctx, plan), ...legacyIssues(ctx), ...rebuildIssues(ctx)];
 }
 
 /** Refuse a substituted header, changed promise or prefilled body before locking the plan. */
@@ -115,13 +115,11 @@ export function writeSkeletons(ctx: Ctx): string {
 /** Move to the next phase when the script's checks pass. Freeze, flips and cutover stay with the owner. */
 export function advancePhase(ctx: Ctx): string {
   const plan = ctx.plan;
-  const probes = loadRun(ctx.root).probes;
+  if (['probe', 'plan2', 'skeleton'].includes(ctx.state.phase)) requireCaptures(ctx);
   const move = advance({
     phase: ctx.state.phase,
-    hasServices: plan !== null && servicesOf(plan).length > 0,
-    probesDone: plan === null || servicesOf(plan).filter((service) => !service.mutating).every((service) => probes.some((probe) =>
-      probe.address === service.address && probe.status >= 200 && probe.status < 300 &&
-      probe.saved !== '' && !!readText(ctx.root, probe.saved)?.trim())),
+    hasServices: !!plan?.seams.some(s => s.services.length),
+    probesDone: true,
     planOk: plan !== null && (ctx.state.phase !== 'plan2' || !planIssues(ctx, plan).length),
     skeletonsWritten: plan !== null && (ctx.state.phase !== 'skeleton' || !skeletonIssues(ctx, plan).length),
   });
@@ -153,6 +151,6 @@ export function showFreezePage(ctx: Ctx): string {
     vague: vagueSteps(plan),
     uncovered: features === '' ? ['plan/FEATURES.md is missing'] : uncovered(plan, features, raw === null ? [] : parseTrace(raw)),
     exemptions: run.exemptions,
-    addresses: run.probes.map((probe) => probe.address),
+    addresses: run.probes.map((probe) => probe.address + ' (HTTP ' + probe.status + ')'),
   });
 }

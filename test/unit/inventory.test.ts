@@ -63,3 +63,21 @@ describe('existing app inventory', () => {
     expect(approveCore({ typed: again }, ctxOf(app))).toMatchObject({ ok: false });
   });
 });
+
+test('a React mount cannot stand in for an omitted phase, API or synchronization service', async () => {
+  const { rebuildIssues } = await import('../../src/cli/inventory.ts');
+  const app = await appIn('tests');
+  const entries = ['src/index.tsx','src/components/phases/PhaseSteelman.tsx','src/services/DataService.ts',
+    'src/state/problemMachine.ts','seam-app/api/wombat.ts','seam-app/src/ui/Desks.tsx'];
+  for (const key of [...entries,'src/services/ai.test.ts','seam-app/api/_lib/prompts.ts']) app.writeRaw('original/' + key, 'export {};');
+  const ctx = { ...ctxOf(app), legacyRoot: 'original' };
+  app.writeRaw('plan/FEATURES.md','- P-pricing-1 handles a price.');
+  app.writeRaw('plan/inventory.md',entries.join('\n'));
+  expect(rebuildIssues(ctx)).toEqual([expect.stringContaining("inventory bullets")]);
+  app.writeRaw("plan/inventory.md","- src/index.tsx P-pricing-1");
+  expect(rebuildIssues(ctx)).toHaveLength(entries.length - 1);
+  app.writeRaw('plan/inventory.md',entries.map(key => '- ' + key + ' P-pricing-1').join('\n'));
+  expect(rebuildIssues(ctx)).toEqual([]);
+  app.writeRaw('original/src/services/new.ts','export {};');
+  expect(rebuildIssues(ctx).join(' ')).toContain('new.ts');
+});

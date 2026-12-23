@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { PROMISE_ID_PATTERN } from '../formats/header.ts';
 import type { Plan } from '../formats/plan.ts';
 import { parseWith } from '../formats/read.ts';
-import { plannedFiles } from './planfiles.ts';
+import { buildable } from './planfiles.ts';
 
 /** One line of the features list or the inventory, and the promises that cover it. */
 export interface TraceLine {
@@ -28,7 +28,7 @@ export function featureLines(text: string): string[] {
 
 /** Promise ids the plan actually declares. */
 export function promiseIds(plan: Plan): Set<string> {
-  return new Set(plannedFiles(plan).flatMap((item) => item.file.promises.map((promise) => promise.id)));
+  return new Set(buildable(plan).flatMap((item) => item.file.promises.map((promise) => promise.id)));
 }
 
 /**
