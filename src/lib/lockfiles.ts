@@ -10,7 +10,7 @@ export interface Located { abs: string; key: string }
 /** Folders that only a tool writes into; they are not part of what was frozen. */
 const SKIPPED = new Set(['node_modules', '.git']);
 /** The protected folders whose files are all locked, as the path classifier knows them. */
-const FROZEN_DIRS = ['contracts', 'tests', 'test', 'fixtures', 'probes/fixtures'];
+export const FROZEN_DIRS: readonly string[] = ['contracts', 'tests', 'test', 'fixtures', 'probes/fixtures'];
 const SCRIPT = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
 
 /** Is this a file the parser can read (so a builder can fill it in), rather than data? */

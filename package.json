@@ -1,8 +1,8 @@
 {
   "name": "seam-v2",
-  "version": "0.0.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Claude Code plugin for seam-driven development with guard rails an AI can't quietly game.",
+  "description": "Source-first rebuilds with guided verification and host-specific development guards.",
   "type": "module",
   "engines": {
     "node": ">=24"

@@ -13,6 +13,9 @@ import type { Ctx } from '../types.ts';
 import { fingerprintsOf } from './pending.ts';
 import { testFiles, titleId } from './promises.ts';
 
+/** The mock runner needs only filesystem roots and a plan. No owner, agent or approval state. */
+export type VerificationProject = Pick<Ctx, 'root' | 'appRoot' | 'plan'>;
+
 const Report = z.object({
   success: z.boolean(),
   testResults: z.array(z.object({
@@ -25,12 +28,18 @@ const Report = z.object({
 type ReportData = z.infer<typeof Report>;
 
 /** A successful file requires every matching assertion to pass. An empty or incomplete run is a failure. */
-export function results(report: ReportData, ids: string[], files: string[], cwd: string): PromiseResult[] {
+export function results(report: ReportData, ids: string[], files: string[], cwd: string, all = false): PromiseResult[] {
+  // Vitest still applies configured include/exclude patterns to explicit CLI paths.
+  // Only a full run must account for every suite. Per-file controls filter by test name.
+  const missing = new Set(files);
   const assertions = report.testResults.flatMap(suite => {
     const key = relative(cwd, resolve(cwd, suite.name)).replace(/\\/g, '/');
     if (!files.includes(key)) throw new Error('Unexpected test suite ' + key);
+    if (all && !suite.assertionResults.length) throw new Error('Empty test suite ' + key);
+    missing.delete(key);
     return suite.assertionResults;
   });
+  if (all && missing.size) throw new Error('Vitest did not run these suites: ' + [...missing].join(', '));
   return ids.map(id => {
     const matches = assertions.filter(item => titleId(item.title) === id);
     if (!matches.length) throw new Error('No test ran for ' + id);
@@ -40,7 +49,7 @@ export function results(report: ReportData, ids: string[], files: string[], cwd:
   });
 }
 
-function dependencies(ctx: Ctx, cwd: string): string {
+function dependencies(ctx: VerificationProject, cwd: string): string {
   let binary: string | undefined;
   for (const dir of new Set([ctx.root, resolve(ctx.root, ctx.appRoot)])) {
     const modules = join(dir, 'node_modules');
@@ -55,18 +64,18 @@ function dependencies(ctx: Ctx, cwd: string): string {
   return binary;
 }
 
-function placePlanPathForModules(ctx: Ctx, dir: string): string {
+function placePlanPathForModules(ctx: VerificationProject, dir: string): string {
   return dirname(placePlanPath(ctx.root, dir, 'package.json'));
 }
 
-export function runPromises(ctx: Ctx, ids: string[], replace?: { path: string; text: string }, all = false): PromiseResult[] {
+export function runPromises(ctx: VerificationProject, ids: string[], replace?: { path: string; text: string }, all = false): PromiseResult[] {
   if (!ids.length) throw new Error('No promises were selected.');
   const files = testFiles(ctx);
   if (!files.length) throw new Error('No mock test files were found.');
   const args = ['--exclude=**/real/**'];
   if (!all) args.push('--testNamePattern=(?:^|\\s)(?:' + ids.join('|') + ')(?:\\s|$)');
   return execute(ctx, files, args, replace, undefined, (data, cwd, status) => {
-    const measured = results(data, ids, files, cwd);
+    const measured = results(data, ids, files, cwd, all);
     const passed = measured.every(result => result.passed);
     if (status !== (passed ? 0 : 1) || data.success !== passed) throw new Error('Vitest had a suite or runner failure outside the selected promises.');
     if (all && data.testResults.some(s => s.assertionResults.some(a => a.status !== 'passed'))) throw new Error('A project test failed or was skipped.');
@@ -87,7 +96,7 @@ export function runLive(ctx: Ctx, files: string[], targets: Capture[]): void {
   });
 }
 
-function execute<T>(ctx: Ctx, files: string[], args: string[], replace: {path: string; text: string} | undefined,
+function execute<T>(ctx: VerificationProject, files: string[], args: string[], replace: {path: string; text: string} | undefined,
   targets: Capture[] | undefined, check: (data: ReportData, cwd: string, status: number | null) => T): T {
   // Vitest reports the canonical path, including the long user name behind RUNNER~1 on Windows.
   const root = mkdtempSync(join(realpathSync.native(tmpdir()), 'seam-evidence-'));

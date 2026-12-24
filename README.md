@@ -1,7 +1,10 @@
 # seam-v2
 
-A Claude Code plugin that helps an AI build an app the careful way, and **stops it from
-quietly taking shortcuts.**
+Seam V2 helps a coding assistant rebuild an app from its original behavior. It connects each promise to a planned file, a skeleton, an implementation and a test.
+
+**Start here** · [Install packages](docs/DISTRIBUTION.md) · [Read the original and plan](docs/REBUILD.md) · [Build and check in ChatGPT or another Node workspace](docs/GUIDED.md)
+
+The guided workflow produces a comparison you can review. The guarded workflow below adds desktop enforcement and owner decisions on supported hosts.
 
 An AI coding assistant will take the easiest path to "done". seam-v2 plans the app first,
 locks the plan and the tests, and only then lets code be written, one file at a time. The
@@ -32,7 +35,7 @@ A plugin can give an assistant instructions. Enforcing a rule also requires the 
 | Claude Code | [Local plugin](#install-it-on-your-computer) | Primary host with five agents, hooks, and the CLI. Check the Windows owner approval flow before leaving a build unattended. |
 | [Cursor](cursor-plugin/README.md) | Local plugin or project hooks | Native pre-tool decisions and post-tool checks. The runner has simulated host tests. Verify real builder identity in the editor. |
 | [Codex](docs/OPENAI.md) | Local marketplace or standalone hooks | Review skill and trusted shell and patch hooks on supported clients. Run the setup checks in a disposable project. |
-| ChatGPT | [Portable rebuild workflow](docs/REBUILD.md) | Survey source and preview skeletons in a Node-enabled workspace. Manual review when execution is unavailable. No desktop hooks in the portable package. |
+| ChatGPT | [Portable rebuild workflow](docs/REBUILD.md) | Survey, preview, scaffold, baseline and verify offline in a Node-enabled workspace. Manual review when execution is unavailable. No desktop hooks in the portable package. |
 | Claude chat | See [Claude plugin support](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) | Ordinary chat does not run the hooks or subagents. Use Claude Code for this package. |
 
 The repository is a local distribution. It has no public marketplace listing. A host that omits tool calls or the claimed builder identity cannot enforce the complete workflow.

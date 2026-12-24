@@ -1,6 +1,6 @@
 ---
 name: seam-v2
-description: Start or resume a Seam V2 rebuild from source, preview the blueprint and skeletons, or audit implementation and tests for missing behavior.
+description: Start or resume a Seam V2 rebuild from source, scaffold and verify a fresh replacement, or audit implementation and tests for missing behavior.
 ---
 
 # Start or resume a rebuild
@@ -11,6 +11,7 @@ First check what the workspace actually provides. Use the source revision, inten
 - If the project already has Seam records, run `node <cli> report` first. Respect existing approvals, assignments and locks. Never initialize again, copy approval records between hosts, or inspect pending codes.
 - For a new rebuild run `node <cli> survey` in the original checkout. Inspect the actual journeys, data owners, persona and integration calls. Compare any earlier rewrite. Show additions, changes, removals and unknowns separately. Verify a running version only to answer a specific unresolved question.
 - Prepare the proposal in a separate draft workspace. Run `node <cli> preview` there for skeletons and the draft ID. Resolve missing references before handing off. Review this output as a proposal only.
+- For a requested working rebuild in a writable, trusted Node workspace without existing Seam records, read `../../docs/GUIDED.md`. Run `guided scaffold <draftId>` in the separate draft. Write contracts and named tests. Check that tests fail for the intended reason. Run `guided baseline <draftId>` before implementation. Record its ID outside the project. Implement in order, then run `guided verify <baselineId>`, full type checking, the app build and user journeys. Report exact omissions and any unavailable services. Keep guided evidence separate from approvals.
 - Continue in the guarded workflow only with real hook coverage, owner decisions and attributable builders. Otherwise provide the draft, remaining checks and exact resume point. Never claim a guarded run from portable output.
 - With read-only source access, produce the same inventory and map manually and mark commands unexecuted. With just a goal, identify the missing source first.
 

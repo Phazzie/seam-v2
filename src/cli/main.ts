@@ -1,3 +1,4 @@
+import { guided } from './guided.ts';
 import { draftReport } from './draft.ts';
 // The `seam` command's subcommands: init, request, report, install-shortcut, and the owner's window, approve, edit and repair.
 // The main AI may run report, status, request, init, install-shortcut and help (the guard's list); the rest are the owner's, each
@@ -23,6 +24,7 @@ const HELP = [
   'seam <command>',
   '  survey              list entry points in a reference checkout before initialization (read-only)',
   '  preview             check a draft blueprint and print skeletons as JSON (read-only)',
+  '  guided              scaffold <draftId>, baseline <draftId>, verify <baselineId> (separate offline workspace)',
   '  report              where the project stands, in plain words (also: status)',
   '  request <kind>      ask the owner to approve a step: features, freeze, flips, cutover, reopen, park or edit',
   '  init                start a seam project in this folder (--app-root <dir>, --legacy <dir>)',
@@ -66,6 +68,9 @@ export async function main(args: string[], env: NodeJS.ProcessEnv, cwd: string, 
       case 'preview':
         if (rest.length) throw new Error('Run this command from the source or draft folder without extra arguments.');
         out(JSON.stringify(draftReport(cwd, sub.toLowerCase()), null, 2));
+        return 0;
+      case 'guided':
+        out(JSON.stringify(guided(cwd, rest), null, 2));
         return 0;
       case 'init':
         out(initProject({ cwd, dataDir: dataDirForInit(cli, pluginRoot), pluginRoot, appRoot: flagValue(rest, '--app-root'), legacy: flagValue(rest, '--legacy'), desktopDir: cli.desktopDir }));

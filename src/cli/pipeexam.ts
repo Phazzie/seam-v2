@@ -7,9 +7,9 @@ import { findPlanned, type Planned } from '../pipeline/planfiles.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import { skeletonText, SKELETON_THROW } from '../pipeline/skeleton.ts';
 import type { Ctx } from '../types.ts';
-import { runPromises } from './verify.ts';
+import { runPromises, type VerificationProject } from './verify.ts';
 
-function exercise(ctx: Ctx, item: Planned, text: string): ExamRun {
+function exercise(ctx: VerificationProject, item: Planned, text: string): ExamRun {
   const { path, promises } = item.file;
   const rows = runPromises(ctx, promises.map(p => p.id), { path, text });
   if (text.includes(SKELETON_THROW)) {
@@ -24,8 +24,12 @@ function exercise(ctx: Ctx, item: Planned, text: string): ExamRun {
 }
 
 export function verifyControls(ctx: Ctx, item: Planned): void {
+  verifyMockControls(ctx, item, loadRun(ctx.root).exemptions);
+}
+
+/** Portable checks always use the default empty exemption list. */
+export function verifyMockControls(ctx: VerificationProject, item: Planned, exempt: readonly string[] = []): void {
   exercise(ctx, item, skeletonText(item.seam.id, item.file));
-  const exempt = loadRun(ctx.root).exemptions;
   if (item.file.promises.every(p => exempt.includes(p.id))) return;
   if (!exercise(ctx, item, hollowText(item.seam.id, item.file)).failed) {
     throw new Error(item.file.path + ' passes with an empty body. Strengthen the tests.');
