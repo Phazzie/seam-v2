@@ -3,7 +3,7 @@
 // moment (EPERM, EBUSY or EACCES), so it is tried again a few times. There is no fallback to a plain
 // write: if the rename never works, the write fails and says so.
 import { randomBytes } from 'node:crypto';
-import { renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, linkSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 
 export const RETRY_TRIES = 10;
 export const RETRY_PAUSE_MS = 20;
@@ -71,4 +71,21 @@ export function atomicWrite(file: string, text: string | Uint8Array): void {
   } catch (err) {
     throw afterError(err, () => removeFile(temp));
   }
+}
+
+/** Publish a complete new file. Unlike rename, a hard link can never replace a concurrent creation. */
+export function atomicCreate(file: string, text: string): void {
+  const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  const fd = openSync(temp, 'wx');
+  try {
+    try {
+      writeFileSync(fd, text);
+    } finally {
+      closeSync(fd);
+    }
+    retryBusy(`create ${file}`, () => linkSync(temp, file));
+  } catch (err) {
+    throw afterError(err, () => removeFile(temp));
+  }
+  removeFile(temp);
 }

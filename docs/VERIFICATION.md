@@ -1,5 +1,7 @@
 # Checking a build
 
+In the guarded workflow, `seam skeleton` checks every target before writing. It preserves matching skeletons and unrelated files and refuses linked targets and existing implementation code. Resolve any conflict in a separate replacement directory. New skeletons require a filesystem that supports hard links so another process cannot be overwritten between the check and publication.
+
 ## What a passing file means
 
 The coordinator asks for the next assignment with `seam next`, starts a builder, and runs `seam claim <agent-id>`. After the builder finishes, run `seam grade`. Supplying PASS or FAIL as arguments has no effect. A nonzero exit means the operation failed. Read the diagnostic before retrying.

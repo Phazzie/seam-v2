@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { hash, hashFile, normalize } from '../lib/text.ts';
+import { contractIssues } from './contract-issues.ts';
 import { previewInputs, surveyedSources } from './draft.ts';
 import { checkGuided } from './guided-check.ts';
 import { createGuided, guidedFiles, guidedRoot, validateInputs } from './guided-files.ts';
@@ -63,7 +64,8 @@ export function guided(cwd: string, args: string[]) {
   const before = snapshot(root, project);
   if (action === 'baseline') {
     if (before.unfinished.length !== files.length) throw new Error('Baseline requires the original unmodified skeletons.');
-    const issues = coverageProblems({ root, appRoot: join(root, plan.appRoot), plan });
+    const appRoot = join(root, plan.appRoot);
+    const issues = [...contractIssues(root, appRoot), ...coverageProblems({ root, appRoot, plan })];
     if (issues.length) throw new Error(issues.join('\n'));
     return { ...evidence, draftId, baselineId: before.baselineId, buildOrder, services,
       next: 'Save this baseline ID outside the project. Implement the planned bodies, then run guided verify with that ID.' };
@@ -71,12 +73,12 @@ export function guided(cwd: string, args: string[]) {
   if (before.baselineId !== expected) throw new Error('Baseline mismatch. Check the reference, plan, tests, contracts, fixtures and configuration.');
   if (before.unfinished.length) throw new Error('Unfinished skeletons: ' + before.unfinished.join(', '));
   checkTypes(root, plan);
-  const passed = checkGuided(root, plan);
+  const { passed, comparison } = checkGuided(root, plan);
   const after = snapshot(root, inputs(guidedRoot(root)));
   if (after.baselineId !== before.baselineId || after.revision !== before.revision) {
     throw new Error('Inputs changed during verification. Discard these results.');
   }
-  return { ...evidence, draftId, baselineId: expected, revision: before.revision, services, passed,
+  return { ...evidence, draftId, baselineId: expected, revision: before.revision, services, passed, comparison,
     typeChecked: files.map(f => f.key).filter(path => /\.(?:[cm]?ts|tsx)$/i.test(path)),
     controls: 'Per-file throwing and empty implementations rejected by offline tests.',
     next: 'Run the full app type check, build and user journeys. Real integrations, approvals and independent review remain separate.' };

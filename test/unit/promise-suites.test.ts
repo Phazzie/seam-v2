@@ -39,7 +39,9 @@ function project() {
 test('each tables register their literal promise titles and all rows must pass', () => {
   const { ctx, write } = project();
   expect(coverageProblems(ctx)).toEqual([]);
-  expect(runPromises(ctx, ids, undefined, true).map(row => row.passed)).toEqual([true, true]);
+  const measured = runPromises(ctx, ids, undefined, true);
+  expect(measured.map(row => row.passed)).toEqual([true, true]);
+  expect(measured.map(row => row.suites)).toEqual([[{ path: suite, cases: 2 }], [{ path: suite, cases: 1 }]]);
   write(suite, tests.replace('[1,3,4]', '[1,3,9]'));
   expect(runPromises(ctx, ids).map(row => row.passed)).toEqual([false, true]);
 });

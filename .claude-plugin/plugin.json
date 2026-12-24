@@ -1,6 +1,6 @@
 {
   "name": "seam-v2",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Plan a rebuild from source and verify implementation against frozen skeletons and behavior tests.",
   "author": {
     "name": "Phazzie"

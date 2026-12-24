@@ -27,8 +27,11 @@ const Report = z.object({
 });
 type ReportData = z.infer<typeof Report>;
 
+/** Only disclose relative suite paths and counts. Parameterized titles can contain private example data. */
+type MeasuredPromise = PromiseResult & { suites: { path: string; cases: number }[] };
+
 /** A successful file requires every matching assertion to pass. An empty or incomplete run is a failure. */
-export function results(report: ReportData, ids: string[], files: string[], cwd: string, all = false): PromiseResult[] {
+export function results(report: ReportData, ids: string[], files: string[], cwd: string, all = false): MeasuredPromise[] {
   // Vitest still applies configured include/exclude patterns to explicit CLI paths.
   // Only a full run must account for every suite. Per-file controls filter by test name.
   const missing = new Set(files);
@@ -37,14 +40,17 @@ export function results(report: ReportData, ids: string[], files: string[], cwd:
     if (!files.includes(key)) throw new Error('Unexpected test suite ' + key);
     if (all && !suite.assertionResults.length) throw new Error('Empty test suite ' + key);
     missing.delete(key);
-    return suite.assertionResults;
+    return suite.assertionResults.map(assertion => ({ ...assertion, path: key }));
   });
   if (all && missing.size) throw new Error('Vitest did not run these suites: ' + [...missing].join(', '));
   return ids.map(id => {
     const matches = assertions.filter(item => titleId(item.title) === id);
     if (!matches.length) throw new Error('No test ran for ' + id);
     if (matches.some(item => !['passed', 'failed'].includes(item.status))) throw new Error('Skipped or incomplete test for ' + id);
-    return { id, passed: matches.every(item => item.status === 'passed'),
+    const bySuite = new Map<string, number>();
+    for (const { path } of matches) bySuite.set(path, (bySuite.get(path) ?? 0) + 1);
+    const suites = [...bySuite.keys()].sort().map(path => ({ path, cases: bySuite.get(path)! }));
+    return { id, passed: matches.every(item => item.status === 'passed'), suites,
       message: matches.flatMap(item => item.failureMessages).join('\n') };
   });
 }
@@ -68,7 +74,7 @@ function placePlanPathForModules(ctx: VerificationProject, dir: string): string 
   return dirname(placePlanPath(ctx.root, dir, 'package.json'));
 }
 
-export function runPromises(ctx: VerificationProject, ids: string[], replace?: { path: string; text: string }, all = false): PromiseResult[] {
+export function runPromises(ctx: VerificationProject, ids: string[], replace?: { path: string; text: string }, all = false): MeasuredPromise[] {
   if (!ids.length) throw new Error('No promises were selected.');
   const files = testFiles(ctx);
   if (!files.length) throw new Error('No mock test files were found.');
