@@ -1,0 +1,102 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { expect, test } from 'vitest';
+import { previewInputs } from '../../src/cli/draft.ts';
+import { guided } from '../../src/cli/guided.ts';
+import { sourceFiles } from '../../src/cli/inventory.ts';
+import { SKELETON_THROW } from '../../src/pipeline/skeleton.ts';
+import { PLAN_TEXT, TOTAL } from '../helpers/code.ts';
+import { scratchDir } from '../helpers/scratch.ts';
+
+function project() {
+  const root = scratchDir('guided-');
+  function write(path: string, text: string) {
+    const file = join(root, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  }
+  const plan = JSON.parse(PLAN_TEXT);
+  Object.assign(plan, { appRoot: 'replacement', legacyRoot: 'legacy', buildOrder: [TOTAL], config: [] });
+  plan.seams.length = 1;
+  write('legacy/src/App.tsx', 'export const total = (a, b) => a + b');
+  write('legacy/.history/src/Old.tsx', 'text');
+  write('plan/plan.json', JSON.stringify(plan));
+  write('plan/FEATURES.md', '- P-pricing-1 Add prices\n- P-pricing-2 Zero prices');
+  write('plan/inventory.md', '- src/App.tsx shows total P-pricing-1');
+  const tests = [
+    "import { expect, test } from 'vitest';",
+    "import { total } from '../replacement/src/pricing/total';",
+    "test('P-pricing-1 add', () => expect(total(4, 1)).toBe(5));",
+    "test('P-pricing-2 zero', () => expect(total(0, 0)).toBe(0));",
+  ].join('\n');
+  const { draft } = previewInputs(root);
+  const key = 'replacement/' + TOTAL;
+  const run = (step: string, id = draft.draftId) => guided(root, [step, id]);
+  return { root, plan, write, tests, draft, run, key };
+}
+
+test('a changed proposal, a nonempty target and an initialized ancestor all prevent scaffolding', () => {
+  const { root, write, run } = project();
+  expect(sourceFiles(join(root, 'legacy'), null)).toEqual(['src/App.tsx']);
+  expect(() => run('scaffold', 'a'.repeat(64))).toThrow(/Draft changed/);
+  expect(existsSync(join(root, 'replacement'))).toBe(false);
+  write('replacement/keep', 'original');
+  expect(() => run('scaffold')).toThrow(/empty/);
+  expect(readFileSync(join(root, 'replacement/keep'), 'utf8')).toBe('original');
+  write('.seam/state', '{}');
+  expect(() => guided(join(root, 'replacement'), ['scaffold', 'a'.repeat(64)])).toThrow(/initialized/);
+});
+
+test('linked targets and test directories are never used as project inputs', () => {
+  const a = project();
+  symlinkSync(join(a.root, 'legacy'), join(a.root, 'replacement'), 'junction');
+  expect(() => a.run('scaffold')).toThrow(/unlinked/);
+  const b = project();
+  b.run('scaffold');
+  symlinkSync(join(b.root, 'legacy'), join(b.root, 'tests'), 'junction');
+  expect(() => b.run('baseline')).toThrow(/unlinked/);
+});
+
+test('baseline requires contracts, coverage and unmodified bodies, and rejects unplanned code', () => {
+  const { root, write, plan, key, tests } = project();
+  plan.seams[0].files[0].typeImports = [{ from: 'contracts/money.ts', names: ['Money'] }];
+  write('plan/plan.json', JSON.stringify(plan));
+  const { draft } = previewInputs(root);
+  guided(root, ['scaffold', draft.draftId]);
+  const baseline = () => guided(root, ['baseline', draft.draftId]);
+  expect(baseline).toThrow(/Missing type contract/);
+  write('replacement/contracts/money.ts', 'export type Money = number;');
+  expect(baseline).toThrow(/needs a test/);
+  write('tests/add.test.ts', tests);
+  expect(baseline()).toHaveProperty('baselineId');
+  write(key, 'export const total = () => 1;');
+  expect(baseline).toThrow(/original unmodified/);
+  write('replacement/src/extra.ts', 'export const hidden = 2;');
+  expect(baseline).toThrow(/Unplanned source/);
+});
+
+test('bundled CLI carries a fresh rebuild through offline proof and reports the limits of that evidence', () => {
+  const { root, write, key, tests, run, draft } = project();
+  const cli = (...args: string[]) => JSON.parse(execFileSync(process.execPath,
+    [resolve(import.meta.dirname, '../../dist/seam.mjs'), ...args], { cwd: root, encoding: 'utf8' }));
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules'), join(root, 'node_modules'), 'junction');
+  const id = cli('preview').draftId;
+  expect(cli('guided', 'scaffold', id).created).toEqual([key]);
+  const skeleton = readFileSync(join(root, key), 'utf8');
+  expect(skeleton).toBe(draft.skeletons[0].text);
+  write('tests/add.test.ts', tests);
+  const { baselineId } = cli('guided', 'baseline', id);
+  const verify = () => run('verify', baselineId);
+  expect(verify).toThrow(/Unfinished/);
+  write(key, skeleton.replace(SKELETON_THROW, 'return a + b;'));
+  const report = cli('guided', 'verify', baselineId);
+  expect(report).toMatchObject({ baselineId, draftId: id, guarded: false, ownerApproval: false,
+    independentReview: false, typeChecked: [key], liveServicesVerified: false, readyForCutover: false, passed: ['P-pricing-1', 'P-pricing-2'] });
+  expect(existsSync(join(root, '.seam'))).toBe(false);
+  write('tests/add.test.ts', tests.replace('toBe(5)', 'toBeDefined()'));
+  expect(verify).toThrow(/Baseline mismatch/);
+  write('tests/add.test.ts', tests);
+  write('legacy/src/App.tsx', 'export const total = () => 0');
+  expect(verify).toThrow(/Baseline mismatch/);
+}, 90000);

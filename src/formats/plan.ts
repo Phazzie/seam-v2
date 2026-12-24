@@ -1,5 +1,6 @@
 // The plan file: plan/plan.json. It says what will be built, file by file, with the
 // steps and promises each file must keep. Frozen at approval; builders never see it whole.
+import { posix } from 'node:path';
 import { z } from 'zod';
 import { PROMISE_ID_PATTERN, SEAM_ID_PATTERN, headerTextProblem } from './header.ts';
 import { loadJson, parseWith } from './read.ts';
@@ -12,6 +13,19 @@ const headerText = z.string().superRefine((text, ctx) => {
   if (problem) ctx.addIssue({ code: 'custom', message: problem });
 });
 
+// These strings become code. Allow only ordinary app-relative TypeScript paths
+// and named types. No free-form statements, aliases, absolute or parent paths.
+function modulePath(path: string): boolean {
+  return /^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.tsx?$/.test(path) &&
+    !path.replace(/\.tsx?$/, '').split('/').some(part => /^(?:node_modules|con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(part));
+}
+
+const TypeImportSchema = z.strictObject({
+  from: z.string().refine(path => path.startsWith('contracts/') && path.endsWith('.ts') && modulePath(path),
+    'Use a contract such as contracts/session.ts relative to the app.'),
+  names: z.array(z.string().regex(/^[A-Z][A-Za-z0-9_]*$/, 'Use an uppercase initial for a named contract type.')).min(1),
+});
+
 export const FilePlanSchema = z.strictObject({
   path: z.string().min(1),
   kind: z.enum(['code', 'mock', 'adapter', 'screen', 'config']),
@@ -19,6 +33,7 @@ export const FilePlanSchema = z.strictObject({
   inputs: headerText,
   outputs: headerText,
   imports: z.array(z.string()),
+  typeImports: z.array(TypeImportSchema).optional(),
   exports: z.array(z.strictObject({ name: z.string().min(1), signature: z.string().min(1) })),
   steps: z.array(headerText).min(3, 'needs at least 3 steps, each one specific and checkable'),
   promises: z.array(
@@ -28,6 +43,16 @@ export const FilePlanSchema = z.strictObject({
     }),
   ),
   estLines: z.number().int().nonnegative(),
+}).superRefine((file, ctx) => {
+  if (!file.typeImports?.length) return;
+  if (!modulePath(file.path) || /^contracts\//i.test(file.path) || file.kind === 'config') {
+    ctx.addIssue({ code: 'custom', path: ['path'], message: 'Type imports require an app-relative TypeScript source file.' });
+  }
+  const seen = new Set(file.exports.map(item => item.name));
+  for (const { names } of file.typeImports) for (const name of names) {
+    if (seen.has(name)) ctx.addIssue({ code: 'custom', path: ['typeImports'], message: 'Duplicate binding ' + name });
+    seen.add(name);
+  }
 });
 export type FilePlan = z.infer<typeof FilePlanSchema>;
 
@@ -62,6 +87,13 @@ export const PlanSchema = z.strictObject({
   generated: z.array(z.string()),
   packages: z.array(z.string()),
   legacyRoot: z.string().nullable(),
+}).superRefine((plan, ctx) => {
+  const root = posix.normalize(plan.appRoot.replace(/\\/g, '/')).replace(/\/$/, '');
+  for (const seam of plan.seams) for (const file of seam.files) {
+    if (file.typeImports?.length && file.path.startsWith(root + '/')) {
+      ctx.addIssue({ code: 'custom', message: file.path + ' must be relative to the app when using type imports.' });
+    }
+  }
 });
 export type Plan = z.infer<typeof PlanSchema>;
 

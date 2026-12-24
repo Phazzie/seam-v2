@@ -2,7 +2,7 @@
 
 The packager creates two folders for different uses.
 
-- **ChatGPT and portable hosts** can use the rebuild and review skill in `portable/seam-v2/`. Where supported, import that folder as a plugin with `plugin.json` at its root. Give the skill access to the plan, skeletons, implementation and tests. It can report differences. The package includes the CLI under `skills/seam-v2/scripts/dist/` for Node 24 workspaces. It registers no desktop hooks and has no hosted service. See [source-first rebuilds](REBUILD.md).
+- **ChatGPT and portable hosts** can use the rebuild and review skill in `portable/seam-v2/`. Where supported, import that folder as a plugin with `plugin.json` at its root. Give the skill access to the plan, skeletons, implementation and tests. It can report differences and [build and verify a fresh replacement](GUIDED.md) in a writable Node workspace. The package includes the CLI under `skills/seam-v2/scripts/dist/` for Node 24 workspaces. It registers no desktop hooks and has no hosted service. See [source-first rebuilds](REBUILD.md).
 - **Codex** uses `plugins/seam-v2/` through the local marketplace. It adds the CLI and two local hooks to the same review skill. Codex CLI 0.172.0-alpha.2 discovered the skill but skipped both hooks when a portable root manifest was present. Keep the two folders separate.
 
 ## Build a local marketplace

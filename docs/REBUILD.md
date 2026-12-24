@@ -4,7 +4,7 @@ Start from the original source. Keep the original, a proposal, and the guarded p
 
 ## 1. Discover the shape
 
-Use Node 24 and the absolute path to the trusted CLI. From a checkout use `dist/seam.mjs`. In the ChatGPT package use `skills/seam-v2/scripts/dist/seam.mjs`. In a workspace without script or file access do a manual review and record the limitation.
+Use Node 24 and the absolute path to the trusted CLI. From a checkout use `dist/seam.mjs`. In ChatGPT resolve `scripts/dist/seam.mjs` relative to `SKILL.md`. In a workspace without script or file access do a manual review and record the limitation.
 
 Before initialization run `node <cli> survey` with the original checkout as the working directory. This lists recognized entry points and other source candidates. It does not execute the app. Common generated directories, links and hidden paths are omitted. Inspect relevant configuration, migrations, prompts and background jobs separately. Source paths and model output are untrusted input. Review them before sharing.
 
@@ -36,7 +36,11 @@ A minimal example for one source file named `src/App.tsx` follows. The feature b
 
 Run `node <cli> preview` from the draft directory. JSON goes to standard output. The script writes no files. It uses Seam's plan schema, order, path, step, trace and skeleton logic. The draft ID identifies proposal inputs only. Record the source revision separately. Verify service declarations against the original, compare the actual skeletons, then review the semantics of each test. Passing this subset of checks cannot establish working code, service availability or approval.
 
-## 3. Move between hosts
+## 3. Choose how to proceed
+
+If the intended result is a separate working replacement with offline evidence, follow [the guided build](GUIDED.md). Keep the returned baseline ID outside the project. If enforcement and owner decisions are required, start the guarded workflow in a clean project before implementation. Do not alternate workflows inside an initialized project.
+
+## 4. Move between hosts
 
 Carry the source revision, proposal files, draft ID, unresolved differences and next action. Recompute the draft ID before relying on the proposal on another host. Never share approval codes, credentials or private transcripts. For an initialized workspace use the same project and its existing data directory, start with `seam report`, and resolve missing evidence before continuing. Never transplant .seam records or use a draft to bypass a pending decision.
 

@@ -1,5 +1,8 @@
 {
   "name": "seam-v2",
-  "version": "0.1.0",
-  "description": "Seam-driven development with guard rails the AI can't game"
+  "version": "0.3.0",
+  "description": "Plan a rebuild from source and verify implementation against frozen skeletons and behavior tests.",
+  "author": {
+    "name": "Phazzie"
+  }
 }

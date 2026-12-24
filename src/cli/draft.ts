@@ -20,10 +20,13 @@ function check(root: string, path: string, directory = false): void {
   if (directory ? !info.isDirectory() : !info.isFile()) throw new Error('Expected an ordinary ' + (directory ? 'directory' : 'file') + ' at ' + path);
 }
 
+export function surveyedSources(root: string): string[] {
+  return sourceFiles(root, null).filter(path =>
+    /\.(?:[cm]?[jt]sx?|svelte|vue|sql|prisma|graphql|py|go|rs|rb|java|kt|swift|html)$/i.test(path)).sort();
+}
+
 function survey(root: string) {
-  const sources = sourceFiles(root, null).filter(path =>
-    /\.(?:[cm]?[jt]sx?|svelte|vue|sql|prisma|graphql|py|go|rs|rb|java|kt|swift|html)$/i.test(path)
-    && !path.split('/').some(part => part.startsWith('.'))).sort();
+  const sources = surveyedSources(root);
   const required = new Set(routeFiles(sources));
   return {
     evidence, entryPoints: [...required],
@@ -36,6 +39,11 @@ function survey(root: string) {
 export function draftReport(root: string, command: string) {
   if (existsSync(join(root, '.seam'))) throw new Error('Use seam report in initialized projects. Keep drafts in a separate workspace.');
   if (command === 'survey') return survey(root);
+  return previewInputs(root).draft;
+}
+
+/** Keep the parsed plan and its preview from the same read. Only the draft is printed. */
+export function previewInputs(root: string) {
   check(root, 'plan', true);
   check(root, 'plan/plan.json');
   check(root, 'plan/FEATURES.md');
@@ -78,11 +86,12 @@ export function draftReport(root: string, command: string) {
     }
   }
   if (problems.length) throw new Error(problems.join('\n'));
-  return {
+  const draft = {
     evidence, draftId: hash(JSON.stringify({ plan, inventory, features, trace })),
     buildOrder: plan.buildOrder,
     services: plan.seams.map(s => ({ seam: s.id, declared: s.services.map(service => service.name) })),
     skeletons: skeletonsOf(plan),
-    next: 'Compare declared services with actual dependencies. Confirm scope, contracts and tests through the guarded workflow.',
+    next: 'Compare declared services with actual dependencies. For separate offline work use guided scaffold with this draft ID. For enforcement use the guarded workflow from the start.',
   };
+  return { plan, draft };
 }

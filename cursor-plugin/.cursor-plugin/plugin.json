@@ -1,7 +1,7 @@
 {
   "name": "seam",
   "displayName": "Seam",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "The seam guard for Cursor and Grok. It checks each tool call before the edit, the read, or the command.",
   "author": {
     "name": "Phazzie"

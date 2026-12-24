@@ -2,6 +2,8 @@
 
 This plugin sends Cursor Agent's read, write and shell requests to the guard in `dist/hook.mjs`. Keep the full Seam checkout and Node.js 24 or later available to the editor.
 
+In a separate uninitialized workspace you can also use the same [guided workflow](../docs/GUIDED.md) as ChatGPT. Use the CLI from the full checkout.
+
 ## Install once
 
 Choose one installation method so each tool call reaches the guard once.

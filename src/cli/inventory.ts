@@ -11,6 +11,8 @@ const ignored = new Set(['node_modules', '.git', '.seam', '.next', '.svelte-kit'
 export function sourceFiles(root: string, replacement: string | null, prefix = ''): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
+    // Match portable survey and preview. Do not inventory editor history as a second app.
+    if (entry.name.startsWith('.')) continue;
     const path = prefix + entry.name;
     if (entry.isFile()) files.push(path);
     if (entry.isDirectory() && !ignored.has(entry.name) && join(root, path) !== replacement) {

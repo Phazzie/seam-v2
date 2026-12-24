@@ -64,6 +64,7 @@ function packagePlugin(output) {
       copyAsset('docs/OPENAI.md', plugin);
       copyAsset('docs/SERVICES.md', plugin);
       copyAsset('docs/REBUILD.md', plugin);
+      copyAsset('docs/GUIDED.md', plugin);
       copyAsset('docs/VERIFICATION.md', plugin);
     }
     // A portable root manifest suppresses hook discovery in some Codex releases.
