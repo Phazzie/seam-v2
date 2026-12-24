@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { previewInputs } from '../../src/cli/draft.ts';
 import { guided } from '../../src/cli/guided.ts';
+import { hash } from '../../src/lib/text.ts';
 import { sourceFiles } from '../../src/cli/inventory.ts';
 import { SKELETON_THROW } from '../../src/pipeline/skeleton.ts';
 import { PLAN_TEXT, TOTAL } from '../helpers/code.ts';
@@ -66,6 +67,8 @@ test('baseline requires contracts, coverage and unmodified bodies, and rejects u
   guided(root, ['scaffold', draft.draftId]);
   const baseline = () => guided(root, ['baseline', draft.draftId]);
   expect(baseline).toThrow(/Missing type contract/);
+  write('replacement/contracts/money.ts', 'export type Money = number; export const total = () => 5;');
+  expect(baseline).toThrow(/contracts may not contain code/);
   write('replacement/contracts/money.ts', 'export type Money = number;');
   expect(baseline).toThrow(/needs a test/);
   write('tests/add.test.ts', tests);
@@ -93,6 +96,11 @@ test('bundled CLI carries a fresh rebuild through offline proof and reports the 
   const report = cli('guided', 'verify', baselineId);
   expect(report).toMatchObject({ baselineId, draftId: id, guarded: false, ownerApproval: false,
     independentReview: false, typeChecked: [key], liveServicesVerified: false, readyForCutover: false, passed: ['P-pricing-1', 'P-pricing-2'] });
+  const suites = [{ path: 'tests/add.test.ts', cases: 1 }];
+  expect(report.comparison).toEqual([{
+    path: key, seam: 'pricing', skeletonHash: hash(skeleton), implementationHash: hash(readFileSync(join(root, key), 'utf8')),
+    promises: [{ id: 'P-pricing-1', suites }, { id: 'P-pricing-2', suites }],
+  }]);
   expect(existsSync(join(root, '.seam'))).toBe(false);
   write('tests/add.test.ts', tests.replace('toBe(5)', 'toBeDefined()'));
   expect(verify).toThrow(/Baseline mismatch/);
@@ -100,3 +108,11 @@ test('bundled CLI carries a fresh rebuild through offline proof and reports the 
   write('legacy/src/App.tsx', 'export const total = () => 0');
   expect(verify).toThrow(/Baseline mismatch/);
 }, 90000);
+
+test('a JavaScript module cannot bypass contract rules in an app-relative contracts directory', () => {
+  const { write, run, tests } = project();
+  run('scaffold');
+  write('tests/add.test.ts', tests);
+  write('replacement/contracts/helper.js', 'export const sum = (a, b) => a + b;');
+  expect(() => run('baseline')).toThrow(/contract scripts must be .ts/);
+});

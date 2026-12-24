@@ -2,6 +2,7 @@
 import { resolve } from 'node:path';
 import type { Plan } from '../formats/plan.ts';
 import { fingerprintCode } from '../lib/codeprint.ts';
+import { hash } from '../lib/text.ts';
 import { gradeFile } from '../pipeline/grade.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import { buildable } from '../pipeline/planfiles.ts';
@@ -12,7 +13,7 @@ import { coverageProblems } from './promises.ts';
 import { runPromises } from './verify.ts';
 
 /** Caller validates the draft, workspace boundaries and evidence fingerprints before and after. */
-export function checkGuided(root: string, plan: Plan): string[] {
+export function checkGuided(root: string, plan: Plan) {
   const project = { root, appRoot: resolve(root, plan.appRoot), plan };
   const items = buildable(plan);
   if (!items.length) throw new Error('The draft has no buildable files.');
@@ -23,8 +24,8 @@ export function checkGuided(root: string, plan: Plan): string[] {
     const key = placePlanPath(root, project.appRoot, item.file.path);
     const text = readText(root, key);
     if (text === null) throw new Error(key + ' is missing.');
-    const expected = fingerprintCode(key, skeletonText(item.seam.id, item.file));
-    return { item, key, text, expected };
+    const skeleton = skeletonText(item.seam.id, item.file);
+    return { item, key, text, skeleton, expected: fingerprintCode(key, skeleton) };
   });
   const ids = items.flatMap(({ file }) => file.promises.map(p => p.id));
   const measured = runPromises(project, ids, undefined, true);
@@ -34,5 +35,11 @@ export function checkGuided(root: string, plan: Plan): string[] {
     if (!grade.ok) throw new Error(grade.problems.join('\n'));
   }
   for (const { item } of sources) verifyMockControls(project, item);
-  return ids;
+  // Emit evidence only after *all* files passed. A control failure invalidates the entire run.
+  const cases = new Map(measured.map(row => [row.id, row.suites]));
+  const comparison = sources.map(({ item, key, text, skeleton }) => ({
+    seam: item.seam.id, path: key, skeletonHash: hash(skeleton), implementationHash: hash(text),
+    promises: item.file.promises.map(({ id }) => ({ id, suites: cases.get(id)! })),
+  }));
+  return { passed: ids, comparison };
 }

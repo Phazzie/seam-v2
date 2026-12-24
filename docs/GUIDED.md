@@ -22,7 +22,14 @@ If a signature uses a shared domain type, declare it in the file's plan entry be
 
 ## 3. Write the tests before filling in bodies
 
-Install trusted, locked project dependencies, including local Vitest and TypeScript. Keep the package manifest and TypeScript configuration in `plan.config` if they are part of the comparison. Declare configuration files individually. Put offline tests in `tests/` or `replacement/tests/`, with a distinct literal title starting with each promise ID. The example in REBUILD.md can use this file at `tests/turn.test.ts`.
+Install trusted project dependencies, including local Vitest and TypeScript. If the draft root has an approved package manifest and lock file, use `npm ci`. For the empty tutorial draft only, run the following from the draft root when package installation is available.
+
+```sh
+npm init -y
+npm install --save-dev --save-exact vitest@5.1.2 typescript@6.0.3
+```
+
+Do not initialize over existing package files. Keep the package manifest and TypeScript configuration in `plan.config` if they are part of the comparison. Declare configuration files individually. Put offline tests in `tests/` or `replacement/tests/`, with a distinct literal title starting with each promise ID. The example in REBUILD.md can use this file at `tests/turn.test.ts`.
 
 ```ts
 import { expect, test } from 'vitest';
@@ -36,7 +43,7 @@ test('P-turn-1 neither player can unilaterally unlock declarations', () => {
 });
 ```
 
-Run the tests against the untouched skeletons. Confirm that the intended failures come from the unfinished behavior, then run the following command.
+Run the tests against the untouched skeletons. For this example use `node node_modules/vitest/vitest.mjs run tests/turn.test.ts`. Confirm that the intended failures come from the unfinished behavior, then run the following command.
 
 ```sh
 node <cli> guided baseline <draftId>
@@ -52,7 +59,7 @@ Work in the returned build order. For the example, replace only the throw with `
 node <cli> guided verify <baselineId>
 ```
 
-Verification checks for changed inputs, incomplete bodies, unexpected script files and drift from the skeleton. It checks the planned TypeScript sources, runs the offline tests and substitutes throwing and empty implementations in disposable copies. Tests must notice both substitutions. Inspect the returned list of promise IDs and save the revision alongside it. A failure returns a nonzero exit code. Correct the cause and verify again with the same externally recorded ID.
+Verification checks for changed inputs, incomplete bodies, unexpected script files and drift from the skeleton. It checks the planned TypeScript sources, runs the offline tests and substitutes throwing and empty implementations in disposable copies. Tests must notice both substitutions. Save the returned report with the baseline ID. Each row of `comparison` names a file and its seam, hashes the planned skeleton and final source separately, and lists the actual Vitest suite paths and case counts for each promise. Match IDs back to the feature list. Test names and example values are omitted. A case count measures execution, not whether the assertion covers every important outcome. A failure returns a nonzero exit code. Correct the cause and verify again with the same externally recorded ID.
 
 ## 5. Decide what the result proves
 

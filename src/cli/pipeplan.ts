@@ -1,13 +1,13 @@
 // Planning commands: check the plan, write skeletons, move the phase, check the tests, show the freeze page.
-import { mkdirSync } from 'node:fs';
+import { lstatSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { rel, resolveReal } from '../lib/paths.ts';
 import type { Plan } from '../formats/plan.ts';
 import { loadRun } from '../formats/run.ts';
-import { atomicWrite } from '../lib/atomic.ts';
+import { atomicCreate } from '../lib/atomic.ts';
 import { normalize } from '../lib/text.ts';
 import { logLine } from '../lib/log.ts';
-import { contractProblems } from '../lib/rules.ts';
+import { contractIssues } from './contract-issues.ts';
 import { updateStateLocked, withLock } from '../lib/store.ts';
 import { advance } from '../pipeline/advance.ts';
 import type { ExamRunner } from '../pipeline/exam.ts';
@@ -17,27 +17,19 @@ import { orderProblems } from '../pipeline/order.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import { plannedFiles } from '../pipeline/planfiles.ts';
 import { requireCaptures } from './service-proof.ts';
-import { skeletonsOf } from '../pipeline/skeleton.ts';
+import { skeletonsOf, SKELETON_THROW } from '../pipeline/skeleton.ts';
 import { legacyIssues, rebuildIssues } from './inventory.ts';
 import { coverageProblems } from './promises.ts';
 import { parseTrace, uncovered } from '../pipeline/trace.ts';
 import { vagueSteps } from '../pipeline/vague.ts';
 import type { Ctx } from '../types.ts';
 import { acceptLocked } from './accept.ts';
-import { listFiles, readJson, readText } from './pipeio.ts';
+import { readJson, readText } from './pipeio.ts';
 
 /** The plan, or a refusal when there is none. */
 function planOf(ctx: Ctx): Plan {
   if (ctx.plan === null) throw new Error('There is no plan (plan/plan.json), so there is nothing to check.');
   return ctx.plan;
-}
-
-/** Problems in every contract file. A contract that holds code is named. */
-function contractIssues(ctx: Ctx): string[] {
-  return listFiles(ctx.root, 'contracts').filter((path) => path.endsWith('.ts')).flatMap((path) => {
-    const text = readText(ctx.root, path) ?? '';
-    return contractProblems(text).map((problem) => `${path}: ${problem}`);
-  });
 }
 
 /** Feature lines nothing covers, when a features list exists. */
@@ -76,17 +68,21 @@ export function destination(ctx: Ctx, planPath: string): string {
 
 function planIssues(ctx: Ctx, plan: Plan): string[] {
   return [...vagueSteps(plan), ...orderProblems(plan), ...placementIssues(ctx, plan),
-    ...contractIssues(ctx), ...featureIssues(ctx, plan), ...legacyIssues(ctx), ...rebuildIssues(ctx)];
+    ...contractIssues(ctx.root, ctx.appRoot), ...featureIssues(ctx, plan), ...legacyIssues(ctx), ...rebuildIssues(ctx)];
+}
+
+/** Earlier templates used the shorter placeholder. Never rewrite a valid project to update it. */
+function matchesSkeleton(source: string, expected: string): boolean {
+  return normalize(source).replaceAll("throw new Error('Not built yet');", SKELETON_THROW).trimEnd() === expected.trimEnd();
 }
 
 /** Refuse a substituted header, changed promise or prefilled body before locking the plan. */
 export function skeletonIssues(ctx: Ctx, plan: Plan): string[] {
-  return skeletonsOf(plan).flatMap(({ path, text }) => {
-    const source = readText(ctx.root, destination(ctx, path));
-    // An older version of the template used the shorter placeholder.
-    const actual = normalize(source ?? '').replaceAll("throw new Error('Not built yet');", "throw new Error('SKELETON: not built yet');");
-    return actual.trimEnd() === text.trimEnd() ? [] : [path + ' differs from its planned skeleton.'];
-  });
+  try {
+    return missingSkeletons(ctx, plan).map(({ key }) => key + ' is missing its planned skeleton.');
+  } catch (error) {
+    return [error instanceof Error ? error.message : String(error)];
+  }
 }
 
 export function checkPlan(ctx: Ctx): string {
@@ -95,21 +91,44 @@ export function checkPlan(ctx: Ctx): string {
   return 'The plan checks out.';
 }
 
-/** Write every skeleton. Only in the skeleton phase, and only the files the plan says a builder will fill. */
+/** Check every destination before the first write. A linked app folder can point back to the original app. */
+function missingSkeletons(ctx: Ctx, plan: Plan) {
+  const files = skeletonsOf(plan).map(({ path, text }) => ({ key: destination(ctx, path), text }));
+  const names = new Set(files.map(file => file.key.toLowerCase()));
+  if (names.size !== files.length) throw new Error('Conflicting skeleton paths name the same file.');
+  return files.filter(({ key, text }) => {
+    const parts = key.split('/');
+    for (let i = 1; i < parts.length; i++) {
+      const dir = parts.slice(0, i).join('/');
+      if (names.has(dir.toLowerCase())) throw new Error('Conflicting skeleton paths: ' + dir + ' is also a directory.');
+      const info = lstatSync(join(ctx.root, dir), { throwIfNoEntry: false });
+      if (info && !info.isDirectory()) throw new Error('Expected an unlinked directory at ' + dir);
+    }
+    const info = lstatSync(join(ctx.root, key), { throwIfNoEntry: false });
+    if (!info) return true;
+    if (!info.isFile() || info.nlink !== 1) throw new Error('Expected an unlinked file at ' + key);
+    if (!matchesSkeleton(readText(ctx.root, key) ?? '', text)) {
+      throw new Error('Refusing to overwrite ' + key + '. Use a separate replacement folder or reconcile the existing file first.');
+    }
+    return false;
+  });
+}
+
+/** Only create missing skeletons. Matching skeletons stay intact, including on interrupted reruns. */
 export function writeSkeletons(ctx: Ctx): string {
   if (ctx.state.phase !== 'skeleton') throw new Error(`Skeletons are written in the skeleton phase (this project is in the ${ctx.state.phase} phase).`);
-  const files = skeletonsOf(planOf(ctx));
-  withLock(ctx.root, () => {
-    for (const file of files) {
-      const key = destination(ctx, file.path);
+  return withLock(ctx.root, () => {
+    const files = missingSkeletons(ctx, planOf(ctx));
+    for (const { key, text } of files) {
       const abs = join(ctx.root, key);
       mkdirSync(dirname(abs), { recursive: true });
-      atomicWrite(abs, file.text);
+      atomicCreate(abs, text);
       acceptLocked(ctx, key);
     }
-    logLine(ctx.root, `Wrote ${files.length} skeletons.`);
+    const message = `Wrote ${files.length} skeleton${files.length === 1 ? '' : 's'}.`;
+    logLine(ctx.root, message);
+    return message;
   });
-  return `Wrote ${files.length} skeletons.`;
 }
 
 /** Move to the next phase when the script's checks pass. Freeze, flips and cutover stay with the owner. */

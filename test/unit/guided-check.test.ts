@@ -37,7 +37,7 @@ function setup() {
 
 test('guided verification uses real tests, stays offline and never writes approval records', () => {
   const { root, key, source, verify } = setup();
-  expect(verify()).toEqual(['P-pricing-1', 'P-pricing-2']);
+  expect(verify().passed).toEqual(['P-pricing-1', 'P-pricing-2']);
   expect(readFileSync(key, 'utf8')).toBe(source);
   expect(existsSync(join(root, '.seam'))).toBe(false);
 }, 60000);
