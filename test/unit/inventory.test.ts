@@ -157,3 +157,18 @@ test('session contexts and providers are inventoried independently of the visibl
   expect(routeFiles([...entries, 'src/context/AppContext.test.tsx', 'src/context/types.ts', 'src/providers/Chart.stories.tsx'])).toEqual(entries);
   expect(surveyGaps('src/App.tsx', entries)).toEqual(entries);
 });
+
+test('omitting the legacy root cannot hide an inventory from guarded planning or approval', async () => {
+  const { checkPlan } = await import('../../src/cli/pipeplan.ts');
+  const { requestApproval } = await import('../../src/cli/request.ts');
+  const app = await appIn('tests');
+  app.writeRaw('legacy/src/App.tsx', 'export {};');
+  const check = () => checkPlan(ctxOf(app));
+  expect(check).toThrow(/legacyRoot/);
+  app.writeRaw('plan/inventory.md', '- src/App.tsx P-removed-1');
+  expect(() => requestApproval(ctxOf(app), 'freeze')).toThrow(/legacyRoot/);
+  app.writeRaw('.seam/env.json', JSON.stringify({ dataDir: app.dataDir, legacyRoot: 'legacy' }));
+  expect(check).toThrow(/P-removed-1.*no such promise/);
+  app.writeRaw('plan/inventory.md', '- src/App.tsx P-pricing-1');
+  expect(check).not.toThrow();
+});

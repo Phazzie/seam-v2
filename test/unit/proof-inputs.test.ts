@@ -51,3 +51,18 @@ describe('source inputs to a passing review', () => {
     expect(key()).not.toBe(before);
   });
 });
+
+test('an old grade after cutover gives a valid recovery path and leaves the release intact', async () => {
+  const { requireCompleted } = await import('../../src/cli/proof.ts');
+  const app = await appIn('tests');
+  expect(approveCore({ typed: requested(app, 'freeze') }, ctxOf(app)).ok).toBe(true);
+  const ctx = ctxOf(app);
+  ctx.state.phase = 'cutover';
+  ctx.state.done = [TOTAL, GREETING];
+  const run = emptyRun();
+  run.proofs[TOTAL] = { key: 'b'.repeat(64), ids: [], review: 'Prior pass' };
+  writeRun(app.root, run);
+  const before = app.read('.seam/run.json');
+  expect(() => requireCompleted(ctx)).toThrow(/after cutover.*separate copy/);
+  expect(app.read('.seam/run.json')).toBe(before);
+});

@@ -11,7 +11,7 @@ import { sourceCoverage } from '../pipeline/source-coverage.ts';
 import { routeFiles } from '../pipeline/survey.ts';
 import { featureLines, parseTrace, uncovered } from '../pipeline/trace.ts';
 import { vagueSteps } from '../pipeline/vague.ts';
-import { surveyedSources, sourceIssues } from './inventory.ts';
+import { missingReference, surveyedSources, sourceIssues } from './inventory.ts';
 import { readJson, readText } from './pipeio.ts';
 
 const evidence = 'Draft only. No hooks, approvals, implementation or tests verified.';
@@ -49,9 +49,7 @@ export function previewInputs(root: string) {
   if (!featureLines(features).length) problems.push('Add feature bullets with observable promises.');
   let inventory = '';
   let sources: string[] = [];
-  if (plan.legacyRoot === null && (existsSync(join(root, 'legacy')) || existsSync(join(root, 'plan/inventory.md')))) {
-    throw new Error('Found a reference or inventory but legacyRoot is null. Set legacyRoot to "legacy" for a rebuild or use a separate new-app draft.');
-  }
+  if (plan.legacyRoot === null) problems.push(...missingReference(root));
   if (plan.legacyRoot !== null) {
     if (plan.legacyRoot !== 'legacy' || plan.appRoot !== 'replacement') {
       throw new Error('Portable rebuild drafts use legacy and replacement as separate roots.');

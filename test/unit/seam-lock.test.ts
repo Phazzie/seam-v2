@@ -1,4 +1,4 @@
-import { PRACTICE_TESTS } from '../helpers/code.ts';
+import { skeletons } from '../helpers/approving.ts';
 // R76: a seam script that changes protected files does all of it under ONE hold of the project lock (`.seam/.lock`), and the
 // tamper check settles under the same lock. If the lock were let go between two steps (writing lock.json, then taking the
 // snapshot that records it), a hook running at that moment could look at the new lock.json, find it different from the guard's
@@ -17,7 +17,7 @@ import type { LockLimits } from '../../src/lib/lock.ts';
 import { hashOf, loadRecord } from '../../src/guard/tamperrecord.ts';
 import { makeApp } from '../helpers/app.ts';
 import type { App } from '../helpers/app.ts';
-import { PLAN_TEXT, TOTAL, planFile, skeleton, total } from '../helpers/code.ts';
+import { PLAN_TEXT, TOTAL, total } from '../helpers/code.ts';
 import { window } from '../helpers/cli.ts';
 import { ctxOf } from '../helpers/tamper.ts';
 
@@ -64,15 +64,6 @@ vi.mock('../../src/lib/lock.ts', async (importOriginal) => {
 beforeEach(() => {
   holds.length = 0;
 });
-
-const skeletons = (): Record<string, string> => {
-  const files: Record<string, string> = { 'tests/plan.test.ts': PRACTICE_TESTS };
-  for (const path of [TOTAL, 'src/greeting/Greeting.tsx']) {
-    const { seam, file } = planFile(path);
-    files[path] = skeleton(seam, file);
-  }
-  return files;
-};
 
 /** An app in `phase` with its record taken, watched from now on (what `holds` counts). */
 async function appIn(phase: 'tests' | 'build', opts: { lock?: boolean } = {}): Promise<App> {

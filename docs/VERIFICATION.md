@@ -24,7 +24,7 @@ test('P-pricing-1 adds two prices', () => expect(total(2, 3)).toBe(5))
 test('P-pricing-2 accepts zero', () => expect(total(0, 0)).toBe(0))
 ```
 
-In guided verification and guarded grading, keep the same suites, test titles and case counts in each run. Parameterized tests and repeated titles are supported. Register cases independently of the implementation's output. A test for the original app or a helper can run alongside the promise tests, but leave its title unnumbered if it never calls the replacement.
+In guided verification and guarded grading, keep the same suites, test titles and case counts in each run. Parameterized tests and repeated titles are supported. Register cases independently of the implementation's output. The final guarded CI run compares the full set of cases with each earlier grade, including grades repeated after design changes. The review record stores a digest per promise, without the case titles. A test for the original app or a helper can run alongside the promise tests, but leave its title unnumbered if it never calls the replacement.
 
 For expected errors, check the specific message, for example `expect(() => total(-1, 0)).toThrow('negative price')` when that is the planned behavior. A bare `toThrow()` accepts the unfinished skeleton too. Matchers that hide both the original message and stack can also prevent Seam from identifying the throw. In that case, use a specific message assertion for the promise and keep any additional checks as ordinary tests.
 
@@ -32,7 +32,7 @@ For expected errors, check the specific message, for example `expect(() => total
 
 ## Limits and migration
 
-Version 0.3.2 requires a feature list with traceable bullets through freeze and release. The freeze page identifies unlinked source files and promises for review. Existing guarded grades made under earlier case checks must be renewed. Run `seam next` during build or follow the indicated `seam recheck` instructions during flip. Rerun live verification after regrading. Keep earlier records. Guided projects can rerun verification with the original external baseline ID when the inputs remain valid.
+Version 0.3.2 requires a feature list with traceable bullets through freeze and release. The freeze page identifies unlinked source files and promises for review. Existing guarded grades made under earlier case checks must be renewed. Run `seam next` during build or follow the indicated `seam recheck` instructions during flip. Rerun live verification after regrading. For a project already in cutover, keep its release and records intact. Start from the approved blueprint in a separate copy, obtain a fresh freeze and repeat the build checks and reviews. No revalidation command can reopen a completed release in place. Keep earlier records. Guided projects can rerun verification with the original external baseline ID when the inputs remain valid.
 
 - The command executes local test and dependency code. Use projects you trust. Temporary copies protect the original source from the replacement probes. They share installed dependencies and do not isolate malicious code.
 - The main session still launches agents and conveys their responses. Seam checks the evidence sequence and cited source locations. It cannot establish who authored a description or prove that the checker's interpretation is correct.

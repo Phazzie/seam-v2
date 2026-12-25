@@ -142,7 +142,7 @@ export function gradeOffered(ctx: Ctx): string {
   if (!ctx.plan || !ctx.lock || ctx.state.phase !== 'build') throw new Error('There is nothing to grade until the plan is frozen.');
   const { file: offered, agentId, startedAt } = ctx.state.turn;
   if (!offered || !agentId) throw new Error('A builder must claim the file before grading.');
-  const { before, ids, grade } = measureFile(ctx, offered);
+  const { before, ids, grade, caseSets } = measureFile(ctx, offered);
   withLock(ctx.root, () => {
     const current = loadState(ctx.root);
     if (current?.phase !== 'build' || current.turn.file !== offered || current.turn.agentId !== agentId ||
@@ -151,7 +151,7 @@ export function gradeOffered(ctx: Ctx): string {
     }
     const run = loadRun(ctx.root);
     if (grade.ok) {
-      run.proofs[offered] = { key: proofKey(ctx, offered), ids };
+      run.proofs[offered] = { key: proofKey(ctx, offered), ids, caseSets };
       delete run.accounts[offered];
       if (!run.tested.includes(offered)) run.tested.push(offered);
       run.offered = null;

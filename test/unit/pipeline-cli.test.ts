@@ -135,3 +135,35 @@ describe('the practice app goes from the plan to cutover', () => {
     expect(refused.stderr).toMatch(/changed more than/);
   });
 });
+
+test('the final suite must run the same promise cases that earned each grade', async () => {
+  const { loadRun, writeRun } = await import('../../src/formats/run.ts');
+  const { proofKey } = await import('../../src/cli/proof.ts');
+  const { runCi } = await import('../../src/cli/pipelate.ts');
+  const { measureFile } = await import('../../src/cli/measure.ts');
+  const { skeletons } = await import('../helpers/approving.ts');
+  // A later module changes test registration without editing any test file.
+  const files = skeletons();
+  files['tests/plan.test.ts'] += `
+    let ready = false;
+    try { ready = !!Greeting({ name: 'Alex' }); } catch {}
+    if (ready) test('P-pricing-1 additional case', () => expect(3 + 5).toBe(8));
+  `;
+  const app = await makeApp({ phase: 'build', files, lock: true });
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules'), join(app.root, 'node_modules'), 'junction');
+  const ctx = ctxOf(app);
+  const run = loadRun(app.root);
+  const reviewed = (path: string) => {
+    const result = measureFile(ctx, path);
+    expect(result.grade.ok).toBe(true);
+    run.proofs[path] = { key: proofKey(ctx, path), ids: result.ids, caseSets: result.caseSets, review: 'Test fixture' };
+    ctx.state.done.push(path);
+  };
+  app.writeRaw(TOTAL, total());
+  reviewed(TOTAL);
+  app.writeRaw(GREETING, files[GREETING].replace("throw new Error('Not built yet');",
+    "return {type:'h1', props:{children:'Hello, ' + props.name + '!'}};"));
+  reviewed(GREETING);
+  writeRun(app.root, run);
+  expect(() => runCi(ctx)).toThrow(/P-pricing-1.*changed since grading/);
+}, 90000);

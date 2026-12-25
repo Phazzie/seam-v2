@@ -67,8 +67,9 @@ export function total(o: TotalOptions = {}): string {
   ].join('\n');
 }
 
-/** A real test for each promise of the practice app. Both modules resolve relative to tests/. */
 export const PRACTICE_FEATURES = '- Add prices P-pricing-1 P-pricing-2\n- Show a greeting P-greeting-1\n';
+
+/** A real test for each promise of the practice app. Both modules resolve relative to tests/. */
 export const PRACTICE_TESTS = [
   "import { test, expect } from 'vitest';",
   "import { total } from '../src/pricing/total';",

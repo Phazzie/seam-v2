@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { sourceCoverage } from '../pipeline/source-coverage.ts';
 import { mentionsPath, routeFiles, surveyGaps } from '../pipeline/survey.ts';
@@ -37,10 +37,16 @@ export function sourceIssues(sources: string[], lines: string[]): string[] {
   return routes.filter(path => !mentioned(path)).map(path => 'Missing inventory entry for ' + path);
 }
 
+/** An inventory cannot silently fall out of the checks when a rebuild is misconfigured. */
+export function missingReference(root: string): string[] {
+  if (!existsSync(join(root, 'legacy')) && !existsSync(join(root, 'plan/inventory.md'))) return [];
+  return ['Found a reference or inventory but no legacyRoot. Identify the original in the plan or use a separate new-app workspace.'];
+}
+
 /** Report every old route missing from the document the owner sees. */
 export function legacyIssues(ctx: Ctx): string[] {
   const legacy = ctx.legacyRoot ?? ctx.plan?.legacyRoot;
-  if (!legacy) return [];
+  if (!legacy) return missingReference(ctx.root);
   const inventory = readText(ctx.root, 'plan/inventory.md') ?? '';
   if (!inventory.trim()) return ['An existing app needs plan/inventory.md before feature approval.'];
   const files = sourceFiles(resolve(ctx.root, legacy), ctx.appRoot);
@@ -53,7 +59,7 @@ export function reviewCoverage(ctx: Ctx, includeReport = false) {
   const legacy = ctx.legacyRoot ?? ctx.plan.legacyRoot;
   const features = readText(ctx.root, 'plan/FEATURES.md');
   if (features === null) return { problems: ['plan/FEATURES.md is missing, so no feature can be traced to a promise'] };
-  const problems: string[] = [];
+  const problems = legacy ? [] : missingReference(ctx.root);
   if (!featureLines(features).length) problems.push('Add feature bullets in plan/FEATURES.md.');
   const inventory = legacy ? readText(ctx.root, 'plan/inventory.md') ?? '' : '';
   let sources: string[] = [];
