@@ -60,6 +60,36 @@ test('a vacuous success and a hollow implementation cannot prove a promise', () 
   expect(verify).toThrow(/passes with an empty body/);
 }, 90000);
 
+test('a valid case cannot give a second case credit for the same promise', () => {
+  const { tests, suite, verify } = setup();
+  const second = "test('P-pricing-1 total', () => expect(3 + 4).toBe(7));";
+  writeFileSync(suite, tests + '\n' + second);
+  expect(verify).toThrow(/not exercised by P-pricing-1/);
+  const rows = "test.each([[3, 4], [0, 2]])('P-pricing-1 total', (a, b) => expect(total(a, b)).toBe(a + b));";
+  writeFileSync(suite, tests + '\n' + rows);
+  expect(verify().comparison[0].promises[0].suites).toEqual([{ path: 'tests/pricing.test.ts', cases: 3 }]);
+}, 90000);
+
+test('a case that disappears from a control cannot count as verified', () => {
+  const { tests, suite, verify } = setup();
+  writeFileSync(suite, tests + `
+    let enabled = false;
+    try { enabled = total(1, 1) > 0; } catch {}
+    if (enabled) test('P-pricing-1 addition', () => expect(total(8, 9)).toBe(17));
+  `);
+  expect(verify).toThrow(/cases changed.*P-pricing-1/);
+}, 60000);
+
+test('error matchers can prove the planned error even when they wrap the skeleton stack', () => {
+  const { key, source, tests, suite, verify } = setup();
+  writeFileSync(key, source.replace('return a + b;', "if (a < 0) throw new Error('negative'); return a + b;"));
+  const error = "test('P-pricing-1 invalid', () => expect(() => total(-1, 1)).toThrow('negative'));";
+  writeFileSync(suite, tests + '\n' + error);
+  expect(verify().comparison[0].promises[0].suites).toEqual([{ path: 'tests/pricing.test.ts', cases: 2 }]);
+  writeFileSync(suite, tests + '\n' + error.replace("'negative'", ''));
+  expect(verify).toThrow(/not exercised by P-pricing-1/);
+}, 90000);
+
 test('a missing test or implementation fails before the test runner starts', () => {
   const { suite, tests, plan, verify } = setup();
   writeFileSync(suite, tests.replace('P-pricing-1', 'P-other-1'));

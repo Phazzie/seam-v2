@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { loadRun } from '../formats/run.ts';
 import { loadLock } from '../formats/lock.ts';
 import { atomicWrite } from '../lib/atomic.ts';
 import { captures } from '../pipeline/captures.ts';
@@ -106,8 +107,15 @@ export function runCi(ctx: Ctx): string {
   const problems = ciProblems({ plan: ctx.plan, lock, files, keys, tests });
   if (problems.length > 0) throw new Error(`The pull-request check failed:\n${problems.map((problem) => `  ${problem}`).join('\n')}`);
   requireCompleted(ctx);
-  const ids = buildable(ctx.plan).flatMap(({ file }) => file.promises.map(p => p.id));
-  runPromises(ctx, ids, undefined, true);
+  // Later modules can affect test registration without changing the test file itself.
+  const { proofs } = loadRun(ctx.root);
+  const expected = new Map(buildable(ctx.plan).flatMap(({ file }) =>
+    file.promises.map(({ id }) => [id, proofs[file.path]?.caseSets?.[id]] as const)));
+  for (const row of runPromises(ctx, [...expected.keys()], undefined, true)) {
+    if (expected.get(row.id) !== row.caseSet) {
+      throw new Error(row.id + ' test cases changed since grading. Register tests independently of other modules and repeat the review.');
+    }
+  }
   requireCompleted(ctx);
   return 'The pull-request check passed.';
 }

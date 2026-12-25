@@ -4,7 +4,7 @@ Seam V2 helps a coding assistant rebuild an app from its original behavior. It c
 
 **Start here** · [Install packages](docs/DISTRIBUTION.md) · [Read the original and plan](docs/REBUILD.md) · [Build and check in ChatGPT or another Node workspace](docs/GUIDED.md)
 
-The guided workflow produces a comparison you can review. The guarded workflow below adds desktop enforcement and owner decisions on supported hosts.
+The guided workflow connects each promise to the original source paths, inventory and feature lines, generated skeleton, implementation and executed tests. Check unmapped sources even when the tests pass. The guarded workflow below adds desktop enforcement and owner decisions on supported hosts.
 
 An AI coding assistant will take the easiest path to "done". seam-v2 plans the app first,
 locks the plan and the tests, and only then lets code be written, one file at a time. The

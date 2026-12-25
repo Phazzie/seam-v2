@@ -7,10 +7,11 @@ import { orderProblems } from '../pipeline/order.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import { buildable, plannedFiles } from '../pipeline/planfiles.ts';
 import { skeletonsOf } from '../pipeline/skeleton.ts';
-import { mentionsPath, routeFiles } from '../pipeline/survey.ts';
+import { sourceCoverage } from '../pipeline/source-coverage.ts';
+import { routeFiles } from '../pipeline/survey.ts';
 import { featureLines, parseTrace, uncovered } from '../pipeline/trace.ts';
 import { vagueSteps } from '../pipeline/vague.ts';
-import { sourceFiles } from './inventory.ts';
+import { missingReference, surveyedSources, sourceIssues } from './inventory.ts';
 import { readJson, readText } from './pipeio.ts';
 
 const evidence = 'Draft only. No hooks, approvals, implementation or tests verified.';
@@ -18,11 +19,6 @@ const evidence = 'Draft only. No hooks, approvals, implementation or tests verif
 function check(root: string, path: string, directory = false): void {
   const info = lstatSync(join(root, path));
   if (directory ? !info.isDirectory() : !info.isFile()) throw new Error('Expected an ordinary ' + (directory ? 'directory' : 'file') + ' at ' + path);
-}
-
-export function surveyedSources(root: string): string[] {
-  return sourceFiles(root, null).filter(path =>
-    /\.(?:[cm]?[jt]sx?|svelte|vue|sql|prisma|graphql|py|go|rs|rb|java|kt|swift|html)$/i.test(path)).sort();
 }
 
 function survey(root: string) {
@@ -52,6 +48,8 @@ export function previewInputs(root: string) {
   const problems = [...orderProblems(plan), ...vagueSteps(plan)];
   if (!featureLines(features).length) problems.push('Add feature bullets with observable promises.');
   let inventory = '';
+  let sources: string[] = [];
+  if (plan.legacyRoot === null) problems.push(...missingReference(root));
   if (plan.legacyRoot !== null) {
     if (plan.legacyRoot !== 'legacy' || plan.appRoot !== 'replacement') {
       throw new Error('Portable rebuild drafts use legacy and replacement as separate roots.');
@@ -61,9 +59,8 @@ export function previewInputs(root: string) {
     inventory = normalize(readText(root, 'plan/inventory.md')!);
     const lines = featureLines(inventory);
     if (!lines.length) problems.push('Add inventory bullets.');
-    for (const path of survey(join(root, 'legacy')).entryPoints) {
-      if (!lines.some(line => mentionsPath(line, path))) problems.push('Missing inventory entry for ' + path);
-    }
+    sources = surveyedSources(join(root, 'legacy'));
+    problems.push(...sourceIssues(sources, lines));
   }
   const hasTrace = existsSync(join(root, 'plan/trace.json'));
   if (hasTrace) check(root, 'plan/trace.json');
@@ -91,7 +88,8 @@ export function previewInputs(root: string) {
     buildOrder: plan.buildOrder,
     services: plan.seams.map(s => ({ seam: s.id, declared: s.services.map(service => service.name) })),
     skeletons: skeletonsOf(plan),
-    next: 'Compare declared services with actual dependencies. For separate offline work use guided scaffold with this draft ID. For enforcement use the guarded workflow from the start.',
+    sourceCoverage: plan.legacyRoot === null ? null : sourceCoverage(plan, sources, features, inventory, trace),
+    next: 'Review unmapped sources and promises without source links. Compare declared services with actual dependencies. For separate offline work use guided scaffold with this draft ID. For enforcement use the guarded workflow from the start.',
   };
   return { plan, draft };
 }

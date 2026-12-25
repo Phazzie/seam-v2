@@ -35,7 +35,8 @@ interface Source {
 export function proofKeys(ctx: Ctx): (path: string) => string {
   const files = new Map(ctx.plan ? plannedFiles(ctx.plan).map(({ file }) => [file.path, file]) : []);
   const paths = [...files.keys()];
-  const lock = hash(JSON.stringify(ctx.lock));
+  // A grade earned before every named case had to reach this file needs a fresh review.
+  const lock = hash(JSON.stringify(['per-case-v1', ctx.lock]));
   const sources = new Map<string, Source>();
   function source(path: string): Source {
     const cached = sources.get(path);
@@ -75,6 +76,9 @@ export function requireCompleted(ctx: Ctx): void {
   for (const { file: { path } } of buildable(ctx.plan)) {
     const proof = run.proofs[path];
     if (!ctx.state.done.includes(path) || ctx.state.parked.includes(path) || !proof?.review || proof.key !== currentKey(path)) {
+      if (ctx.state.phase === 'cutover') {
+        throw new Error(path + ' has no current review after cutover. Keep the existing release intact. Re-freeze the approved blueprint in a separate copy and repeat the checks.');
+      }
       const action = ctx.state.phase === 'flip' && !run.tested.includes(path) ? 'recheck ' + path : 'next';
       throw new Error(path + ' has no current passing test and review record. Run seam ' + action + '.');
     }

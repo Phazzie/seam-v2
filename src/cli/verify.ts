@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import { networkEnvironment } from '../config/network.ts';
+import { hash } from '../lib/text.ts';
 import type { Capture } from '../pipeline/captures.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import type { PromiseResult } from '../pipeline/grade.ts';
@@ -21,14 +22,18 @@ const Report = z.object({
   testResults: z.array(z.object({
     name: z.string(),
     assertionResults: z.array(z.object({
-      title: z.string(), status: z.string(), failureMessages: z.array(z.string()),
+      title: z.string(), ancestorTitles: z.array(z.string()).optional(), status: z.string(), failureMessages: z.array(z.string()),
     })),
   })),
 });
 type ReportData = z.infer<typeof Report>;
 
-/** Only disclose relative suite paths and counts. Parameterized titles can contain private example data. */
-type MeasuredPromise = PromiseResult & { suites: { path: string; cases: number }[] };
+/** Only suites may be exported. Titles and assertion failures can contain private example data. */
+export type MeasuredPromise = PromiseResult & {
+  suites: { path: string; cases: number }[];
+  caseSet: string;
+  caseFailures: string[][];
+};
 
 /** A successful file requires every matching assertion to pass. An empty or incomplete run is a failure. */
 export function results(report: ReportData, ids: string[], files: string[], cwd: string, all = false): MeasuredPromise[] {
@@ -50,7 +55,11 @@ export function results(report: ReportData, ids: string[], files: string[], cwd:
     const bySuite = new Map<string, number>();
     for (const { path } of matches) bySuite.set(path, (bySuite.get(path) ?? 0) + 1);
     const suites = [...bySuite.keys()].sort().map(path => ({ path, cases: bySuite.get(path)! }));
+    // Runner order can vary. Keep duplicate and parameterized cases, even with identical titles.
+    const names = matches.map(a => JSON.stringify([a.path, a.ancestorTitles, a.title])).sort();
     return { id, passed: matches.every(item => item.status === 'passed'), suites,
+      caseSet: hash(JSON.stringify(names)),
+      caseFailures: matches.map(a => a.status === 'failed' ? a.failureMessages : []),
       message: matches.flatMap(item => item.failureMessages).join('\n') };
   });
 }
@@ -135,7 +144,10 @@ function execute<T>(ctx: VerificationProject, files: string[], args: string[], r
     if (targets) {
       const hits = new Set(existsSync(log) ? readFileSync(log, 'utf8').split('\n') : []);
       for (const [i, t] of targets.entries()) {
-        if (!hits.has(String(i))) throw new Error('No live fetch response observed for ' + t.path);
+        if (hits.has('invalid:' + i)) throw new Error('Live response did not return the required JSON fields for ' + t.path);
+        if (!hits.has('headers:' + i) || !hits.has('valid:' + i)) {
+          throw new Error('No live fetch response observed for ' + t.path + '. Use direct Node fetch with the planned method and status.');
+        }
       }
     }
     return checked;

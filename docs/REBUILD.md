@@ -14,6 +14,8 @@ For each journey record who can act, the starting state, what must happen first,
 
 Use a separate uninitialized directory. Put the read-only reference at `legacy/`, use `replacement` for the future app root, and create `plan/FEATURES.md`, `plan/inventory.md` and `plan/plan.json`. Each inventory bullet needs the full original relative path and a promise ID. Each feature bullet needs a promise ID. Exact text mappings in `plan/trace.json` are also accepted.
 
+Use one behavior per bullet (`-`, `*`, `+` or a numbered list), a complete ID such as `P-turn-1`, and forward slashes in paths. Each trace row has `text` equal to the trimmed bullet including its marker, and a `promises` array of IDs. Repeated mappings combine. Remove or update old mappings when a bullet changes. Rebuild drafts must identify the original. Seam rejects a null legacy root alongside a reference or inventory, an empty source survey, and an inventory with no link to the surveyed checkout.
+
 A minimal example for one source file named `src/App.tsx` follows. The feature bullet could be `- P-turn-1 Both admissions unlock declarations.` and the inventory bullet `- src/App.tsx checks both admissions P-turn-1`.
 
 ```json
@@ -35,6 +37,17 @@ A minimal example for one source file named `src/App.tsx` follows. The feature b
 ```
 
 Run `node <cli> preview` from the draft directory. JSON goes to standard output. The script writes no files. It uses Seam's plan schema, order, path, step, trace and skeleton logic. The draft ID identifies proposal inputs only. Record the source revision separately. Verify service declarations against the original, compare the actual skeletons, then review the semantics of each test. Passing this subset of checks cannot establish working code, service availability or approval.
+
+### Review what the plan left out
+
+For rebuilds, inspect `sourceCoverage` in the preview. Its `links` give the source paths and one-based line numbers in `plan/FEATURES.md` and `plan/inventory.md` for each ID. Follow the same ID into `comparison` after verification. The link lists omit the original prose. Keep source paths private where necessary.
+
+- Inspect `unmappedSources`. These surveyed files have no inventory link. Read the original tests as well as the screens. A test title can overstate what the assertions prove.
+- Check `unlinkedInventoryLines` for renamed paths, missing files or a wrong source checkout.
+- Inspect IDs with empty source or feature lists. They can be additions, support work or gaps. Record the reason before approval.
+- Look for a single ID covering multiple unrelated behaviors. Give each independently observable promise its own test.
+
+These flags invite review. An unmapped test helper need not become a requirement. A complete set of links cannot establish that an old behavior was preserved. Compare against the pinned revision and include manual findings from files outside the survey. New app proposals return `sourceCoverage: null`.
 
 ## 3. Choose how to proceed
 

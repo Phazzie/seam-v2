@@ -101,14 +101,14 @@ export function recheck(ctx: Ctx, file: string | undefined): string {
   if (ctx.state.parked.includes(file)) throw new Error('Cannot recheck a parked file.');
   const prior = loadRun(ctx.root);
   if (prior.tested.some(path => path !== file)) throw new Error('Finish the pending review with seam next first.');
-  const { before, ids, grade } = measureFile(ctx, file);
+  const { before, ids, grade, caseSets } = measureFile(ctx, file);
   if (!grade.ok) throw new Error(grade.problems.join('\n'));
   withLock(ctx.root, () => {
     const state = loadState(ctx.root);
     const run = loadRun(ctx.root);
     if (state?.phase !== 'flip' || state.parked.includes(file) || JSON.stringify(run) !== JSON.stringify(prior)
       || !sameFingerprints(before, frozenInputs(ctx))) throw new Error('The project changed during verification. Discarded the results.');
-    run.proofs[file] = { key: proofKey(ctx, file), ids };
+    run.proofs[file] = { key: proofKey(ctx, file), ids, caseSets };
     delete run.accounts[file];
     run.tested = [file];
     updateStateLocked(ctx.root, ctx.dataDir, current => ({ ...current, done: current.done.filter(path => path !== file) }));

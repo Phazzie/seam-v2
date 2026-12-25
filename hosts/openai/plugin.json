@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "seam-v2",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Survey an existing app, scaffold a new implementation from a blueprint, and verify it against named behavior tests.",
   "author": {
     "name": "Phazzie"

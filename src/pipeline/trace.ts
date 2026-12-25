@@ -1,7 +1,7 @@
 // Nothing on the features list is allowed to quietly have no promise. A feature line is a bullet or a
 // numbered line. It is covered when it names a promise id, or when plan/trace.json maps it to one.
 import { z } from 'zod';
-import { PROMISE_ID_PATTERN } from '../formats/header.ts';
+import { normalize } from '../lib/text.ts';
 import type { Plan } from '../formats/plan.ts';
 import { parseWith } from '../formats/read.ts';
 import { buildable } from './planfiles.ts';
@@ -19,11 +19,30 @@ export function parseTrace(raw: unknown): TraceLine[] {
   return parseWith(TraceSchema, raw, 'plan/trace.json');
 }
 
-const FEATURE = /^(?:[-*]|\d+[.)])\s+\S/;
+const FEATURE = /^(?:[-*+]|\d+[.)])\s+\S/;
+
+function bullets(text: string) {
+  return normalize(text).split('\n').map((value, i) => ({ line: i + 1, text: value.trim() }))
+    .filter(row => FEATURE.test(row.text));
+}
 
 /** The feature lines of a features list: bullets and numbered lines, not headings or blanks. */
 export function featureLines(text: string): string[] {
-  return text.split(/\r?\n/).map((line) => line.trim()).filter((line) => FEATURE.test(line));
+  return bullets(text).map(row => row.text);
+}
+
+/** Inline and exact-text links are additive, including repeated mappings for a single feature. */
+export function tracedLines(text: string, trace: readonly TraceLine[]) {
+  const byText = new Map<string, Set<string>>();
+  for (const row of trace) {
+    const ids = byText.get(row.text) ?? new Set<string>();
+    for (const id of row.promises) ids.add(id);
+    byText.set(row.text, ids);
+  }
+  return bullets(text).map(row => {
+    const inline = row.text.match(/(?<![\w-])P-[a-z0-9-]+-\d+(?![\w-])/g) ?? [];
+    return { ...row, ids: new Set([...inline, ...(byText.get(row.text) ?? [])]) };
+  });
 }
 
 /** Promise ids the plan actually declares. */
@@ -38,13 +57,14 @@ export function promiseIds(plan: Plan): Set<string> {
 export function uncovered(plan: Plan, features: string, trace: readonly TraceLine[]): string[] {
   const known = promiseIds(plan);
   const problems: string[] = [];
-  const byText = new Map(trace.map((line) => [line.text, line.promises]));
-  for (const line of featureLines(features)) {
-    const inline = [...line.matchAll(/P-[a-z0-9-]+-\d+/g)].map((match) => match[0]).filter((id) => PROMISE_ID_PATTERN.test(id));
-    const mapped = byText.get(line) ?? [];
-    const ids = [...inline, ...mapped];
-    if (ids.length === 0) problems.push(`no promise covers: ${line}`);
-    for (const id of ids) if (!known.has(id)) problems.push(`${id} is named for "${line}" but the plan has no such promise`);
+  const rows = tracedLines(features, trace);
+  const present = new Set(rows.map(row => row.text));
+  for (const { text } of trace) {
+    if (!present.has(text)) problems.push(`plan/trace.json has no matching bullet for: ${text}`);
+  }
+  for (const { text, ids } of rows) {
+    if (!ids.size) problems.push(`no promise covers: ${text}`);
+    for (const id of ids) if (!known.has(id)) problems.push(`${id} is named for "${text}" but the plan has no such promise`);
   }
   return problems;
 }

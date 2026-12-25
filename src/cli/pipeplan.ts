@@ -18,27 +18,17 @@ import { placePlanPath } from '../pipeline/place.ts';
 import { plannedFiles } from '../pipeline/planfiles.ts';
 import { requireCaptures } from './service-proof.ts';
 import { skeletonsOf, SKELETON_THROW } from '../pipeline/skeleton.ts';
-import { legacyIssues, rebuildIssues } from './inventory.ts';
+import { rebuildIssues, reviewCoverage } from './inventory.ts';
 import { coverageProblems } from './promises.ts';
-import { parseTrace, uncovered } from '../pipeline/trace.ts';
 import { vagueSteps } from '../pipeline/vague.ts';
 import type { Ctx } from '../types.ts';
 import { acceptLocked } from './accept.ts';
-import { readJson, readText } from './pipeio.ts';
+import { readText } from './pipeio.ts';
 
 /** The plan, or a refusal when there is none. */
 function planOf(ctx: Ctx): Plan {
   if (ctx.plan === null) throw new Error('There is no plan (plan/plan.json), so there is nothing to check.');
   return ctx.plan;
-}
-
-/** Feature lines nothing covers, when a features list exists. */
-function featureIssues(ctx: Ctx, plan: Plan): string[] {
-  const features = readText(ctx.root, 'plan/FEATURES.md');
-  if (features === null) return ['plan/FEATURES.md is missing, so no feature can be traced to a promise'];
-  const raw = readJson(ctx.root, 'plan/trace.json');
-  const trace = raw === null ? [] : parseTrace(raw);
-  return uncovered(plan, features, trace);
 }
 
 /** Plan paths that would be written outside the app folder, or into a protected place. */
@@ -68,7 +58,7 @@ export function destination(ctx: Ctx, planPath: string): string {
 
 function planIssues(ctx: Ctx, plan: Plan): string[] {
   return [...vagueSteps(plan), ...orderProblems(plan), ...placementIssues(ctx, plan),
-    ...contractIssues(ctx.root, ctx.appRoot), ...featureIssues(ctx, plan), ...legacyIssues(ctx), ...rebuildIssues(ctx)];
+    ...contractIssues(ctx.root, ctx.appRoot), ...rebuildIssues(ctx)];
 }
 
 /** Earlier templates used the shorter placeholder. Never rewrite a valid project to update it. */
@@ -163,12 +153,12 @@ export async function checkTests(ctx: Ctx, run?: ExamRunner): Promise<string> {
 export function showFreezePage(ctx: Ctx): string {
   const plan = planOf(ctx);
   const run = loadRun(ctx.root);
-  const features = readText(ctx.root, 'plan/FEATURES.md') ?? '';
-  const raw = readJson(ctx.root, 'plan/trace.json');
+  const { problems, coverage } = reviewCoverage(ctx, true);
   return freezePage({
     plan,
     vague: vagueSteps(plan),
-    uncovered: features === '' ? ['plan/FEATURES.md is missing'] : uncovered(plan, features, raw === null ? [] : parseTrace(raw)),
+    uncovered: problems,
+    coverage,
     exemptions: run.exemptions,
     addresses: run.probes.map((probe) => probe.address + ' (HTTP ' + probe.status + ')'),
   });

@@ -11,7 +11,9 @@ a promise on a buildable file, inline or through `plan/trace.json`. For example:
 
 Seam checks the inventory before feature approval and checks the links at planning,
 freeze and release. Detection includes common Next and SvelteKit routes, React entry
-points, phase components, state and service files, and API handlers. Inspect other
+points, phase components, state and service files, named React Context and Provider modules,
+and API handlers. Next middleware and proxy files beside their app or pages router and nested
+API routes under apps, packages, sites and services are included. Use exact forward-slash paths. Inspect other
 frameworks, hidden flows, infrastructure and data migrations manually. A path match
 does not establish behavioral equivalence. Review the mapping with the owner.
 
@@ -59,17 +61,22 @@ Old frozen projects need an owner-reviewed plan change and fresh evidence.
 4. Finish and review every file. Run `seam ci`, then `seam flip-check --real`.
    This explicitly runs trusted project tests in real mode. They should exercise the
    adapter via Node's native fetch for both cases and assert exact application outcomes.
-   Use the same endpoint, method and status as the probe. Each service seam runs
-   separately. Empty, skipped, missing, unexpected or failing suites and missing
-   observed HTTP responses block approval. Observation uses Node's Undici headers
-   event. It cannot establish which line initiated the call or validate its request body.
-   Other transports need instrumentation before they can pass. Keep tests small and
-   use test credentials only. A real test can access the network.
+   Use a direct call to Node's global `fetch` with the same endpoint, method and
+   status as the probe. Each service seam runs separately. Empty, skipped, missing,
+   unexpected or failing suites and missing observed HTTP responses block approval.
+   Seam checks both Undici's headers event and the required non-null JSON fields
+   on a decoded copy of each matching response. A malformed reply fails even if
+   another call succeeded. The observer waits for the JSON before returning the
+   original response to the test. Use small, finite responses. It records no body
+   data and cannot establish which line initiated the call or validate its request
+   body, field types or business meaning. Other transports need instrumentation
+   before they can pass. Use test credentials only. A real test can access the network.
 5. Request flips and let the owner decide. After switching, repeat reviews on changed
    files, run `seam ci` and `seam flip-check --real` again, then `seam cutover`
    and request cutover. Proof expires after one hour and binds to the phase, lock and
    fingerprinted project inputs. Include dependency locks and runner config in the
    plan. Approval checks again. A failed live rerun clears the prior result.
+   Earlier header-only proofs require a fresh `seam flip-check --real` after upgrading.
 
 A project with no external services can skip the live commands. Audit that declaration
 against the original application's dependencies. A green offline CI run by itself

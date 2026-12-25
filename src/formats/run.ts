@@ -16,6 +16,8 @@ export const RunSchema = z.strictObject({
   tested: z.array(z.string()),
   /** A test is current only while the exact source and lock still match. Older runs need a new grade. */
   proofs: z.record(z.string(), z.strictObject({
+    // Older reviews remain readable. New evidence stores hashes, never private example titles.
+    caseSets: z.record(z.string(), z.string().regex(/^[a-f0-9]{64}$/)).optional(),
     key: z.string(), ids: z.array(z.string()), review: z.string().optional(), account: z.string().optional(),
   })).default({}),
   /** The describer's account of a file, keyed by the file's path. */

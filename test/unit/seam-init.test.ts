@@ -10,7 +10,7 @@ import { loadState } from '../../src/formats/state.ts';
 import { resolveReal } from '../../src/lib/paths.ts';
 import { rootKey, updateState } from '../../src/lib/store.ts';
 import { expectAllowed, post, pre } from '../helpers/calls.ts';
-import { TOTAL, PRACTICE_TESTS } from '../helpers/code.ts';
+import { TOTAL, PRACTICE_FEATURES, PRACTICE_TESTS } from '../helpers/code.ts';
 import { folderAt, plainFolder } from '../helpers/cli.ts';
 import { put } from '../helpers/project.ts';
 
@@ -114,6 +114,7 @@ describe('seam init', () => {
 describe('from init to the freeze approval: the tamper check has nothing to undo (I-3)', () => {
   test('init, then the tests phase, then a freeze is asked for and approved: the next Bash call is clean', async () => {
     const f = plainFolder();
+    put(f.root, 'plan/FEATURES.md', PRACTICE_FEATURES);
     await f.cli(['init']);
     updateState(f.root, f.dataDir, (s) => ({ ...s, phase: 'tests' }));
     // the main AI writes a test with the Write tool: the hook lets it through before, and takes the new file into its record after

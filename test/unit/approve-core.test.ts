@@ -37,7 +37,7 @@ describe('approveCore', () => {
     expect(state.approvals).toHaveLength(1);
     expect(state.approvals[0]).toMatchObject({ kind: 'freeze', fingerprints: pending.fingerprints, summary: pending.summary });
     expect(Number.isFinite(Date.parse(state.approvals[0].at))).toBe(true);
-    expect(Object.keys(loadLock(app.root)!.files).sort()).toEqual(['plan/plan.json', TOTAL, GREETING, 'tests/plan.test.ts'].sort());
+    expect(Object.keys(loadLock(app.root)!.files).sort()).toEqual(['plan/plan.json', 'plan/FEATURES.md', TOTAL, GREETING, 'tests/plan.test.ts'].sort());
     expect(existsSync(app.abs(PENDING))).toBe(false);
     expect(logText(app)).toMatch(/\d\d:\d\d Owner approved freeze\n/);
     expect(app.read('.seam/state.json')).toBe(readFileSync(join(app.dataDir, 'mirror', rootKey(app.root), 'state.json'), 'utf8'));
