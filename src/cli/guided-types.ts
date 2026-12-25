@@ -44,6 +44,26 @@ function optionsFor(root: string, plan: Plan): { options: ts.CompilerOptions; de
   };
 }
 
+// A throwing function declaration infers void. Until its implementation exists,
+// leave only an unannotated result open in the compiler's view of the skeleton.
+// Keep the actual skeleton, parameter types and explicit return contracts intact.
+function baselineHost(host: ts.CompilerHost, skeletons: Set<string>): ts.CompilerHost {
+  return {
+    ...host,
+    getSourceFile(path, target, ...rest) {
+      const source = host.getSourceFile(path, target, ...rest);
+      if (!source || !skeletons.has(host.getCanonicalFileName(resolve(path)))) return source;
+      let text = source.text;
+      for (const node of [...source.statements].reverse()) {
+        if (!ts.isFunctionDeclaration(node) || node.type || !node.body) continue;
+        const start = node.body.getStart(source);
+        text = text.slice(0, start) + ': any ' + text.slice(start);
+      }
+      return text === source.text ? source : ts.createSourceFile(path, text, target, true);
+    },
+  };
+}
+
 // Use the same offline suite discovery as the runtime checks. Keep the application
 // graph separate so test globals cannot make a broken production import compile.
 export function checkTypes(root: string, plan: Plan, phase: 'baseline' | 'verify' = 'verify'): string[] {
@@ -73,11 +93,11 @@ export function checkTypes(root: string, plan: Plan, phase: 'baseline' | 'verify
       declaration: options.declaration ?? options.composite,
     };
     const roots = [...suites.map(key => join(root, key)), ...declarations];
-    const program = ts.createProgram(roots, testOptions, host);
-    const diagnostics = ts.getPreEmitDiagnostics(program);
-    // Generated skeletons deliberately do not use their arguments yet. Their bodies
-    // are checked with all application diagnostics once implemented.
     const skeletons = new Set(names.map(name => host.getCanonicalFileName(resolve(name))));
+    const compiler = phase === 'baseline' ? baselineHost(host, skeletons) : host;
+    const program = ts.createProgram(roots, testOptions, compiler);
+    const diagnostics = ts.getPreEmitDiagnostics(program);
+    // Skeleton arguments are deliberately unused. Verify checks all application diagnostics.
     checkDiagnostics(root, phase === 'verify' ? diagnostics : diagnostics.filter(d =>
       !d.file || !skeletons.has(host.getCanonicalFileName(resolve(d.file.fileName)))));
   }

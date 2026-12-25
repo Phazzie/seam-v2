@@ -133,3 +133,20 @@ test('reject a test that Vitest can run but TypeScript cannot compile before fre
   write('tests/real/service.test.ts', 'const unrelated: never = true;');
   expect(run('baseline')).toMatchObject({ testTypesChecked: ['tests/add.test.ts'] });
 }, 30000);
+
+test('an inferred return is unknown on the untouched skeleton and checked on the implementation', () => {
+  const { root, plan, write, key, tests } = project();
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules'), join(root, 'node_modules'), 'junction');
+  plan.seams[0].files[0].exports[0].signature = 'total(a: number, b: number)';
+  write('plan/plan.json', JSON.stringify(plan));
+  const { draft } = previewInputs(root);
+  guided(root, ['scaffold', draft.draftId]);
+  const skeleton = readFileSync(join(root, key), 'utf8');
+  write('tests/add.test.ts', tests.replace('total(4, 1)', 'total(4, 1).price'));
+  const before = guided(root, ['baseline', draft.draftId]);
+  expect(readFileSync(join(root, key), 'utf8')).toBe(skeleton);
+  if (!('baselineId' in before) || !before.baselineId) throw new Error('Expected a baseline');
+  const id = before.baselineId;
+  write(key, skeleton.replace(SKELETON_THROW, 'return a + b;'));
+  expect(() => guided(root, ['verify', id])).toThrow(/TS2339.*price/);
+}, 30000);
