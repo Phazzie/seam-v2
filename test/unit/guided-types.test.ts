@@ -30,7 +30,7 @@ function project(install: 'root' | 'app' | 'none') {
   const text = skeletonText('pricing', file).replace(SKELETON_THROW, 'return { ok };');
   writeFileSync(source, text);
   writeFileSync(contract, 'export interface Summary { ok: boolean }');
-  return { app, plan, source, contract, config, file, text, check: () => checkTypes(root, plan) };
+  return { root, app, plan, source, contract, config, file, text, check: () => checkTypes(root, plan) };
 }
 
 test('a renamed export fails even when the runtime erases the import', () => {
@@ -79,7 +79,7 @@ test('check app-relative TS tests and their helpers with a composite app config'
   plan.config.push('tsconfig.json');
   writeFileSync(config, JSON.stringify({
     compilerOptions: { target: 'ESNext', module: 'ESNext', moduleResolution: 'bundler',
-      rootDir: './src', composite: true, skipLibCheck: true, noCheck: true },
+      rootDir: './src', composite: true, declarationMap: true, skipLibCheck: true, noCheck: true },
     include: ['src', 'contracts'],
   }));
   mkdirSync(join(app, 'test'));
@@ -94,4 +94,23 @@ test('check app-relative TS tests and their helpers with a composite app config'
   expect(check).toThrow(/TS2322/);
   writeFileSync(helper, 'export const flag: boolean = true;');
   expect(check()).toEqual(['replacement/test/check.spec.tsx']);
+}, 30000);
+
+test('configured ambient test declarations must reach the offline suite but not the app graph', () => {
+  const { root, config, source, plan, check, text } = project('root');
+  plan.config.push('tsconfig.json');
+  writeFileSync(config, JSON.stringify({
+    compilerOptions: { target: 'ESNext', module: 'ESNext', moduleResolution: 'bundler', skipLibCheck: true },
+    include: ['src', 'contracts', '../tests/**/*.d.ts'],
+  }));
+  mkdirSync(join(root, 'tests'));
+  writeFileSync(join(root, 'tests/globals.d.ts'), 'declare const fixtureFlag: boolean;');
+  writeFileSync(join(root, 'tests/offline.test.ts'), [
+    "import { test, expect } from 'vitest';",
+    "import { summary } from '../replacement/src/summary';",
+    "test('summary', () => expect(summary(fixtureFlag).ok).toBe(true));",
+  ].join('\n'));
+  expect(check()).toEqual(['tests/offline.test.ts']);
+  writeFileSync(source, text.replace('return { ok };', 'return { ok: fixtureFlag };'));
+  expect(check).toThrow(/TS2304.*fixtureFlag/);
 }, 30000);

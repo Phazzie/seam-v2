@@ -18,14 +18,17 @@ function checkDiagnostics(root: string, diagnostics: readonly ts.Diagnostic[]): 
   throw new Error('TypeScript verification failed.\n' + details.trimEnd());
 }
 
-function optionsFor(root: string, plan: Plan): ts.CompilerOptions {
+function optionsFor(root: string, plan: Plan): { options: ts.CompilerOptions; declarations: string[] } {
   const configs = plan.config.filter(path => /(?:^|\/)tsconfig\.json$/.test(path));
   if (configs.length > 1) throw new Error('Choose one tsconfig.json for guided verification.');
   const required = { noEmit: true, noCheck: false, strict: true };
   if (!configs.length) return {
-    ...required, target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler, skipLibCheck: true,
-    jsx: ts.JsxEmit.ReactJSX, types: [], allowImportingTsExtensions: true,
+    options: {
+      ...required, target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler, skipLibCheck: true,
+      jsx: ts.JsxEmit.ReactJSX, types: [], allowImportingTsExtensions: true,
+    },
+    declarations: [],
   };
   const config = locate(root, plan.appRoot, configs[0]);
   if (!config) throw new Error('Missing planned ' + configs[0]);
@@ -35,7 +38,10 @@ function optionsFor(root: string, plan: Plan): ts.CompilerOptions {
   });
   if (!parsed) throw new Error('Could not read ' + config.key);
   checkDiagnostics(root, parsed.errors);
-  return parsed.options;
+  return {
+    options: parsed.options,
+    declarations: parsed.fileNames.filter(path => /\.d\.[cm]?ts$/i.test(path)),
+  };
 }
 
 // Use the same offline suite discovery as the runtime checks. Keep the application
@@ -47,7 +53,7 @@ export function checkTypes(root: string, plan: Plan, phase: 'baseline' | 'verify
     .map(({ file }) => join(root, placePlanPath(root, plan.appRoot, file.path)));
   const checkApp = phase === 'verify' && names.length > 0;
   if (!checkApp && !suites.length) return [];
-  const options = optionsFor(root, plan);
+  const { options, declarations } = optionsFor(root, plan);
   // The plugin bundles the compiler, but declaration files belong to the project's installation.
   const lib = [join(root, plan.appRoot), root].map(base => join(base, 'node_modules/typescript/lib'))
     .find(dir => existsSync(join(dir, ts.getDefaultLibFileName(options))));
@@ -61,8 +67,13 @@ export function checkTypes(root: string, plan: Plan, phase: 'baseline' | 'verify
   if (suites.length) {
     // The project's output and file-list constraints belong to its production build.
     // A suite may live outside that rootDir. Retain resolution, aliases and strictness.
-    const testOptions = { ...options, rootDir: root, composite: false };
-    const program = ts.createProgram(suites.map(key => join(root, key)), testOptions, host);
+    const testOptions = {
+      ...options, rootDir: root, composite: false,
+      // Composite projects imply declaration output, which declarationMap depends on.
+      declaration: options.declaration ?? options.composite,
+    };
+    const roots = [...suites.map(key => join(root, key)), ...declarations];
+    const program = ts.createProgram(roots, testOptions, host);
     const diagnostics = ts.getPreEmitDiagnostics(program);
     // Generated skeletons deliberately do not use their arguments yet. Their bodies
     // are checked with all application diagnostics once implemented.
