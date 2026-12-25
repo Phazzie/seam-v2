@@ -130,6 +130,7 @@ def guided_trial(sample, docs, run, draft_id):
     proof = run(sample, "guided", "verify", baseline["baselineId"], timeout=120)
     flags = ["guarded", "ownerApproval", "independentReview", "liveServicesVerified", "readyForCutover"]
     if (proof["mode"] != "guided" or proof["passed"] != ["P-turn-1"] or
+            proof["sourceCoverage"] != baseline["sourceCoverage"] or
             proof["draftId"] != draft_id or proof["baselineId"] != baseline["baselineId"] or
             any(proof[flag] is not False for flag in flags)):
         raise ValueError("Unexpected proof or approval flags for the standalone tutorial")
@@ -167,6 +168,9 @@ def smoke(path, cli, scratch):
     (plan / "inventory.md").write_text("- src/App.tsx checks admissions P-turn-1", encoding="utf-8")
     (plan / "FEATURES.md").write_text("- Both admissions unlock declarations P-turn-1", encoding="utf-8")
     draft = run(sample, "preview")
+    expected = {"id": "P-turn-1", "sources": ["src/App.tsx"], "inventoryLines": [1], "featureLines": [1]}
+    if draft["sourceCoverage"]["links"] != [expected]:
+        raise ValueError(f"Missing source-to-promise link in {path.name}")
     result = run(sample, "guided", "scaffold", draft["draftId"])
     actual = (sample / "replacement/src/turn.ts").read_text(encoding="utf-8")
     if result["guarded"] is not False or actual != draft["skeletons"][0]["text"]:

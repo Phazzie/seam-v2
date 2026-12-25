@@ -1,5 +1,8 @@
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { approveCore } from '../../src/cli/approve.ts';
+import { draftReport } from '../../src/cli/draft.ts';
 import { loadPending } from '../../src/cli/pending.ts';
 import { routeFiles, surveyGaps } from '../../src/pipeline/survey.ts';
 import { appIn, requested } from '../helpers/approving.ts';
@@ -12,6 +15,52 @@ describe('existing app inventory', () => {
     expect(surveyGaps(routes.join('\n'), routes.map(path => path.replaceAll('/', '\\')))).toEqual([]);
     expect(surveyGaps('billing', ['app/billing/page.tsx', 'app/admin/billing/page.tsx'])).toHaveLength(2);
     expect(surveyGaps('preorders', ['app/orders/page.tsx'])).toHaveLength(1);
+  });
+
+  test('only a unique page may use a bare folder description, never a partial path', () => {
+    const page = 'app/orders/page.tsx';
+    const endpoint = 'src/pages/api/orders.ts';
+    expect(surveyGaps('Orders screen', [page])).toEqual([]);
+    expect(surveyGaps('orders', ['app/orders/route.ts'])).toEqual(['app/orders/route.ts']);
+    expect(surveyGaps('orders', ['app/orders/layout.tsx'])).toEqual(['app/orders/layout.tsx']);
+    for (const path of [page, endpoint]) {
+      expect(surveyGaps('other/' + path, [path])).toEqual([path]);
+      expect(surveyGaps(path + '.bak', [path])).toEqual([path]);
+      expect(surveyGaps('See `' + path + '`.', [path])).toEqual([]);
+    }
+    expect(surveyGaps('app/orders/README.md', [page])).toEqual([page]);
+  });
+
+  test('a nested app route and its request gate have separate inventory obligations', async () => {
+    const app = await appIn('setup');
+    app.writeRaw('.seam/env.json', JSON.stringify({ dataDir: app.dataDir, appRoot: 'new', legacyRoot: 'old' }));
+    const page = 'apps/web/src/app/dashboard/page.tsx';
+    const gate = 'apps/web/src/proxy.ts';
+    const api = 'apps/web/api/rooms/[id]/close.ts';
+    const helpers = ['apps/web/api/_lib/room.ts', 'apps/web/api/close.test.ts',
+      'apps/web/src/lib/api/client.ts', 'apps/tools/src/proxy.ts'];
+    for (const file of [page, ...helpers]) app.writeRaw('old/' + file, 'export {};');
+    app.writeRaw('plan/inventory.md', '- ' + page);
+    const code = requested(app, 'features');
+    for (const file of [gate, api]) app.writeRaw('old/' + file, 'export {};');
+    expect(approveCore({ typed: code }, ctxOf(app))).toMatchObject({ ok: false });
+    expect(() => requested(app, 'features')).toThrow(/proxy\.ts/);
+    expect(() => requested(app, 'features')).toThrow(/close\.ts/);
+    expect(draftReport(join(app.root, 'old'), 'survey')).toMatchObject({
+      entryPoints: [page, gate, api].sort(), reviewManually: helpers.sort(),
+    });
+    app.writeRaw('plan/inventory.md', [page, gate, api].map(path => '- ' + path).join('\n'));
+    expect(() => requested(app, 'features')).not.toThrow();
+  });
+
+  test('Next request gates are required only alongside a router in the same project', () => {
+    const entries = ['middleware.js', 'pages/index.jsx', 'web/src/middleware.ts', 'web/src/app/(protected)/app/page.tsx',
+      'api/services/rooms/update.ts', 'packages/admin/api/update.mjs', 'packages/admin/src/proxy.js', 'packages/admin/src/pages/home.tsx'];
+    const helpers = ['lib/middleware.ts', 'web/src/utils/proxy.ts', 'packages/admin/api/_lib/schema.ts',
+      'packages/admin/api/update.spec.mjs', 'packages/admin/api/schema.d.mts'];
+    const files = [...entries, ...helpers].map(name => name.replaceAll('/', '\\'));
+    expect(routeFiles(files)).toEqual(entries);
+    expect(surveyGaps(entries.join('\n'), files)).toEqual([]);
   });
 
   test('SvelteKit needs distinct paths for screens, loaders, endpoints and request hooks', () => {
@@ -78,6 +127,33 @@ test('a React mount cannot stand in for an omitted phase, API or synchronization
   expect(rebuildIssues(ctx)).toHaveLength(entries.length - 1);
   app.writeRaw('plan/inventory.md',entries.map(key => '- ' + key + ' P-pricing-1').join('\n'));
   expect(rebuildIssues(ctx)).toEqual([]);
+  const { showFreezePage } = await import('../../src/cli/pipeplan.ts');
+  const page = showFreezePage(ctx);
+  expect(page).toContain('Review unmapped source files (2)');
+  expect(page).toContain('seam-app/api/_lib/prompts.ts');
+  expect(page).toContain('Promises without source links (2)');
   app.writeRaw('original/src/services/new.ts','export {};');
   expect(rebuildIssues(ctx).join(' ')).toContain('new.ts');
+});
+
+test('a new app cannot claim coverage for an absent, empty or prose-only feature list', async () => {
+  const { checkPlan, showFreezePage } = await import('../../src/cli/pipeplan.ts');
+  const { requestApproval } = await import('../../src/cli/request.ts');
+  const app = await appIn('tests');
+  rmSync(app.abs('plan/FEATURES.md'));
+  expect(() => requestApproval(ctxOf(app), 'freeze')).toThrow(/FEATURES.md is missing/);
+  for (const value of ['', '# Prices\nAdd two prices.', '- P-removed-1 Price']) {
+    app.writeRaw('plan/FEATURES.md', value);
+    const ctx = ctxOf(app);
+    expect(() => checkPlan(ctx)).toThrow(/feature bullets|no such promise/i);
+    expect(showFreezePage(ctx)).not.toContain('Every feature line has a promise.');
+    expect(() => requestApproval(ctx, 'freeze')).toThrow(/feature bullets|no such promise/i);
+    expect(loadPending(app.root)).toBeNull();
+  }
+});
+
+test('session contexts and providers are inventoried independently of the visible UI', () => {
+  const entries = ['src/context/AppContext.tsx', 'apps/web/src/contexts/SessionContext.ts', 'src/providers/AuthProvider.jsx'];
+  expect(routeFiles([...entries, 'src/context/AppContext.test.tsx', 'src/context/types.ts', 'src/providers/Chart.stories.tsx'])).toEqual(entries);
+  expect(surveyGaps('src/App.tsx', entries)).toEqual(entries);
 });

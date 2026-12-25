@@ -19,6 +19,6 @@ export function measureFile(ctx: Ctx, offered: string): { before: Record<string,
   const ids = planned.file.promises.map(p => p.id);
   const measured = runPromises(ctx, ids);
   const grade = gradeFile(offered, text, ctx.lock, ctx.plan, measured, key);
-  if (grade.ok) verifyControls(ctx, planned);
+  if (grade.ok) verifyControls(ctx, planned, measured);
   return { before, ids, grade };
 }

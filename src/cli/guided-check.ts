@@ -34,7 +34,7 @@ export function checkGuided(root: string, plan: Plan) {
     const grade = gradeFile(item.file.path, text, baseline, plan, measured, key);
     if (!grade.ok) throw new Error(grade.problems.join('\n'));
   }
-  for (const { item } of sources) verifyMockControls(project, item);
+  for (const { item } of sources) verifyMockControls(project, item, measured);
   // Emit evidence only after *all* files passed. A control failure invalidates the entire run.
   const cases = new Map(measured.map(row => [row.id, row.suites]));
   const comparison = sources.map(({ item, key, text, skeleton }) => ({

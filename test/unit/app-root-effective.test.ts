@@ -1,4 +1,4 @@
-import { PRACTICE_TESTS } from '../helpers/code.ts';
+import { PRACTICE_FEATURES, PRACTICE_TESTS } from '../helpers/code.ts';
 // R81 (Codex on PR #25, P1): the app folder and the old app are the plan's, and where the plan keeps the default (`appRoot: "."`, no
 // `legacyRoot`) they are .seam/env.json's (from `seam init --app-root` / `--legacy`). The guard's context used that, but writeLock, the
 // freeze (what it fingerprints, what it checks is on disk) and the snapshot still read the plan's "." and looked in the wrong folder.
@@ -80,7 +80,7 @@ describe('effectiveAppRoot and effectiveLegacyRoot', () => {
 
 /** A project whose app is in `app/` (init --app-root app), whose plan keeps `appRoot: "."`, with the planned files, a test and a contract there. */
 async function appInAppFolder(phase: 'tests' | 'build' = 'tests'): Promise<App> {
-  const files: Record<string, string> = { 'app/tests/a.test.ts': PRACTICE_TESTS, 'app/contracts/c.ts': 'export type C = number;\n' };
+  const files: Record<string, string> = { 'plan/FEATURES.md': PRACTICE_FEATURES, 'app/tests/a.test.ts': PRACTICE_TESTS, 'app/contracts/c.ts': 'export type C = number;\n' };
   for (const path of [TOTAL, GREETING]) {
     const { seam, file } = planFile(path);
     files[`app/${path}`] = skeleton(seam, file);
@@ -102,7 +102,7 @@ describe('a project with the app in app/ and a plan that keeps ".": the lock, th
   test('writeLock locks the planned files and the frozen folders that are in app/', async () => {
     const app = await appInAppFolder();
     const lock = writeLock(app.root, loadPlan(app.root)!); // the plan as it is on disk: appRoot "."
-    expect(Object.keys(lock.files).sort()).toEqual(['app/contracts/c.ts', 'app/src/greeting/Greeting.tsx', 'app/src/pricing/total.ts', 'app/tests/a.test.ts', 'plan/plan.json']);
+    expect(Object.keys(lock.files).sort()).toEqual(['app/contracts/c.ts', 'app/src/greeting/Greeting.tsx', 'app/src/pricing/total.ts', 'app/tests/a.test.ts', 'plan/FEATURES.md', 'plan/plan.json']);
   });
 
   test('the snapshot holds the planned code in app/ (it is frozen from the tests phase on)', async () => {
@@ -117,7 +117,7 @@ describe('a project with the app in app/ and a plan that keeps ".": the lock, th
     snapshotProtected(ctxOf(app));
     requestApproval(ctxOf(app), 'freeze');
     const pending = loadPending(app.root)!;
-    expect(Object.keys(pending.fingerprints).sort()).toEqual(['app/contracts/c.ts', 'app/src/greeting/Greeting.tsx', 'app/src/pricing/total.ts', 'app/tests/a.test.ts', 'plan/plan.json']);
+    expect(Object.keys(pending.fingerprints).sort()).toEqual(['app/contracts/c.ts', 'app/src/greeting/Greeting.tsx', 'app/src/pricing/total.ts', 'app/tests/a.test.ts', 'plan/FEATURES.md', 'plan/plan.json']);
     expect(approveCore({ typed: pending.code }, ctxOf(app))).toMatchObject({ ok: true, phase: 'build' });
     expect(existsSync(app.abs('.seam/lock.json'))).toBe(true);
     expectAllowed(await app.hook(post('Bash', { command: 'git status' })));

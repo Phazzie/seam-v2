@@ -96,6 +96,10 @@ test('bundled CLI carries a fresh rebuild through offline proof and reports the 
   const report = cli('guided', 'verify', baselineId);
   expect(report).toMatchObject({ baselineId, draftId: id, guarded: false, ownerApproval: false,
     independentReview: false, typeChecked: [key], liveServicesVerified: false, readyForCutover: false, passed: ['P-pricing-1', 'P-pricing-2'] });
+  expect(report.sourceCoverage).toEqual(draft.sourceCoverage);
+  expect(report.sourceCoverage.links[0]).toEqual({
+    id: 'P-pricing-1', sources: ['src/App.tsx'], inventoryLines: [1], featureLines: [1],
+  });
   const suites = [{ path: 'tests/add.test.ts', cases: 1 }];
   expect(report.comparison).toEqual([{
     path: key, seam: 'pricing', skeletonHash: hash(skeleton), implementationHash: hash(readFileSync(join(root, key), 'utf8')),

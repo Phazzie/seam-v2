@@ -66,7 +66,8 @@ export function requireCaptures(ctx: Ctx): void {
   }
 }
 
-const revision = (ctx: Ctx) => hash(JSON.stringify([ctx.lock, frozenInputs(ctx)]));
+// Header-only proof created by earlier releases cannot certify the JSON response.
+const revision = (ctx: Ctx) => hash(JSON.stringify(['live-json-v1', ctx.lock, frozenInputs(ctx)]));
 
 export function requireLive(ctx: Ctx): void {
   if (!ctx.plan?.seams.some(s => s.services.length)) return;

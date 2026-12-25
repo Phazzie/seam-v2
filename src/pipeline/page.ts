@@ -1,4 +1,5 @@
 // The one-screen freeze page: what will be built, what is risky, and what the exam let through.
+import type { sourceCoverage } from './source-coverage.ts';
 import type { Plan } from '../formats/plan.ts';
 import { dependentCount, plannedFiles } from './planfiles.ts';
 
@@ -7,6 +8,7 @@ export interface FreezeFacts {
   plan: Plan;
   vague: readonly string[];
   uncovered: readonly string[];
+  coverage?: ReturnType<typeof sourceCoverage>;
   exemptions: readonly string[];
   addresses: readonly string[];
 }
@@ -32,6 +34,18 @@ export function freezePage(facts: FreezeFacts): string {
   const busy = busiest(plan);
   lines.push(busy.length === 0 ? 'No file is imported by another, so nothing is a single point of failure.' : `Riskiest files: ${busy.join('; ')}.`);
   lines.push(facts.uncovered.length === 0 ? 'Every feature line has a promise.' : `Features with no promise:\n${facts.uncovered.map((line) => `  ${line}`).join('\n')}`);
+  if (facts.coverage) {
+    const { links, unmappedSources, unlinkedInventoryLines } = facts.coverage;
+    const show = (label: string, items: (string | number)[]) => {
+      if (!items.length) return;
+      const more = items.length > 5 ? ` and ${items.length - 5} more` : '';
+      lines.push(`${label} (${items.length}): ${items.slice(0, 5).join(', ')}${more}`);
+    };
+    show('Review unmapped source files', unmappedSources);
+    show('Inventory lines without a surveyed path', unlinkedInventoryLines);
+    show('Promises without source links', links.filter(l => !l.sources.length).map(l => l.id));
+    show('Promises outside the feature list', links.filter(l => !l.featureLines.length).map(l => l.id));
+  }
   lines.push(facts.vague.length === 0 ? 'Every step is specific enough to check.' : `Vague steps:\n${facts.vague.map((line) => `  ${line}`).join('\n')}`);
   lines.push(facts.exemptions.length === 0 ? 'No hollow-test exemptions.' : `Hollow-test exemptions (honest empty cases): ${facts.exemptions.join(', ')}.`);
   lines.push(facts.addresses.length === 0 ? 'The probe called no addresses.' : `Addresses the probe called: ${facts.addresses.join(', ')}.`);

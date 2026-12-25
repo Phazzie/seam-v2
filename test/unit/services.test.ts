@@ -1,7 +1,9 @@
 import { symlinkSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { expect, test } from 'vitest';
+import { PRACTICE_FEATURES } from '../helpers/code.ts';
 import { makeApp } from '../helpers/app.ts';
 import { ctxOf } from '../helpers/tamper.ts';
 import { loadRun, writeRun } from '../../src/formats/run.ts';
@@ -12,13 +14,14 @@ import { writeLock } from '../../src/lib/fingerprint.ts';
 import { requestApproval } from '../../src/cli/request.ts';
 import { approveProblem } from '../../src/cli/approve.ts';
 import { loadPending } from '../../src/cli/pending.ts';
-import { proofKey } from '../../src/cli/proof.ts';
+import { frozenInputs, proofKey } from '../../src/cli/proof.ts';
+import { hash } from '../../src/lib/text.ts';
 
 const suite = 'tests/real/pricing.test.ts';
 const prelude = "import {test,expect} from 'vitest';\n";
 
 async function project(origin: string) {
-  const app = await makeApp({ phase: 'probe' });
+  const app = await makeApp({ phase: 'probe', files: { 'plan/FEATURES.md': PRACTICE_FEATURES } });
   const plan = ctxOf(app).plan!;
   plan.seams[0].services = [{ name: 'catalog', address: origin + '/price', keys: ['price','meta'], mutating: false,
     fault: { address: origin + '/missing', status: 404, keys: ['error'] } }];
@@ -48,10 +51,12 @@ test('skips, failures and green tests without observed service replies cannot au
 
 test('both planned outcomes must be observed, and the approval rechecks current evidence', async () => {
   let status = 200;
+  let replies: string[] = [];
   const server = createServer((req,res) => {
     const good = req.url === '/price';
-    res.writeHead(good ? status : 404, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(good ? { price: 5, meta: { access_token: 'hidden' }, extra: 'private' } : { error: 'missing' }));
+    res.writeHead(good ? status : 404, { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' });
+    const normal = good ? { price: 5, meta: { access_token: 'hidden' }, extra: 'private' } : { error: 'missing' };
+    res.end(gzipSync(replies.shift() ?? JSON.stringify(normal)));
   });
   await new Promise<void>(ok => server.listen(0,'127.0.0.1',ok));
   try {
@@ -76,6 +81,9 @@ test('both planned outcomes must be observed, and the approval rechecks current 
     app.writeRaw(good.path, answer);
     expect((await app.cli(['advance'])).exitCode).toBe(0);
     app.writeRaw(suite, prelude + `test('pricing',async()=>{
+      const price = await fetch(new Request('${origin}/price'));
+      expect(price.status).toBe(200);
+      expect((await price.json()).price).toBe(5);
       expect((await fetch('${origin}/price')).status).toBe(200);
       expect((await fetch('${origin}/missing')).status).toBe(404);
     })`);
@@ -88,6 +96,25 @@ test('both planned outcomes must be observed, and the approval rechecks current 
     const ctx = ctxOf(app);
     const run = loadRun(app.root);
     for (const path of paths) run.proofs[path] = { key: proofKey(ctx,path), ids: [], review: 'test setup' };
+    writeRun(app.root,run);
+    expect(() => requestApproval(ctx,'flips')).toThrow(/--real/);
+    // A 200 and 404 are insufficient when the service has changed after the probe.
+    // The first response has all fields. A later missing field must still fail.
+    const valid = '{"price":5,"meta":false}';
+    for (const [second, fault] of [
+      ['{"price":5,"extra":"private"}', '{"error":"missing"}'],
+      [valid, '{"error":null}'],
+      [valid, '<html>private</html>'],
+    ]) {
+      replies = [valid, second, fault];
+      const failed = await app.cli(['flip-check','--real']);
+      expect(failed.exitCode, failed.stderr).toBe(1);
+      expect(failed.stderr).toContain('required JSON fields');
+      expect(failed.stderr).not.toContain('private');
+      expect(loadRun(app.root).live).toBeUndefined();
+    }
+    // Header-only evidence from older releases must be rechecked after an upgrade.
+    run.live = { revision: hash(JSON.stringify([ctx.lock, frozenInputs(ctx)])), at: Date.now(), phase: 'build' };
     writeRun(app.root,run);
     expect(() => requestApproval(ctx,'flips')).toThrow(/--real/);
     const result = await app.cli(['flip-check','--real']);

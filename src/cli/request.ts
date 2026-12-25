@@ -31,9 +31,10 @@ export function requestApproval(ctx: Ctx, kind: string): string {
   }
   if (kind === 'freeze') {
     if (ctx.plan === null) throw new Error('There is no plan (plan/plan.json), so there is nothing to freeze yet.');
-    requireRebuildCoverage(ctx); requireCaptures(ctx);
+    requireCaptures(ctx);
     const missing = missingPlanned(ctx.root, ctx.plan);
     if (missing.length > 0) throw new Error(`${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} in the plan but not on disk, so the plan cannot be frozen yet.`);
+    requireRebuildCoverage(ctx);
     const issues = [...skeletonIssues(ctx, ctx.plan), ...coverageProblems(ctx)];
     if (issues.length) throw new Error('Cannot freeze. ' + issues.join(' '));
   }

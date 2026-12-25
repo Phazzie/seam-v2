@@ -28,11 +28,30 @@ require('node:dgram').Socket.prototype.send = deny;
 
 const live = `
 const targets = JSON.parse(process.env.SEAM_TARGETS);
+const match = (method, address, status) => targets.findIndex(t =>
+  t.method === method && t.address === address && t.status === status);
+const record = (index, outcome) =>
+  require('node:fs').appendFileSync(process.env.SEAM_NETWORK_LOG, outcome + ':' + index + '\\n');
 require('node:diagnostics_channel').subscribe('undici:request:headers', ({request, response}) => {
-  const index = targets.findIndex(t => t.method === request.method &&
-    t.address === request.origin + request.path && t.status === response.statusCode);
-  if (index !== -1) require('node:fs').appendFileSync(process.env.SEAM_NETWORK_LOG, index + '\\n');
+  const index = match(request.method, request.origin + request.path, response.statusCode);
+  if (index !== -1) record(index, 'headers');
 });
+// A status alone cannot establish that the service still returns the probed fields.
+// Read a decoded clone before resolving fetch so the caller keeps the original body
+// and a status-only assertion cannot finish before the check. Never log body data.
+const nativeFetch = globalThis.fetch;
+globalThis.fetch = async function(input, init) {
+  const response = await nativeFetch(input, init);
+  const method = String(init?.method ?? input?.method ?? 'GET').toUpperCase();
+  const index = match(method, response.url, response.status);
+  if (index !== -1 && !response.redirected) {
+    const json = await response.clone().json().catch(() => null);
+    const valid = json !== null && typeof json === 'object' && !Array.isArray(json) &&
+      targets[index].keys.every(key => Object.hasOwn(json, key) && json[key] !== null);
+    record(index, valid ? 'valid' : 'invalid');
+  }
+  return response;
+};
 `;
 
 export function networkEnvironment(root: string, targets?: Capture[]): NodeJS.ProcessEnv {
@@ -43,7 +62,7 @@ export function networkEnvironment(root: string, targets?: Capture[]): NodeJS.Pr
   env.SEAM_NETWORK_LOG = join(root, 'network.log');
   env.NODE_OPTIONS = '--require="' + setup.replace(/\\/g, '/') + '"';
   if (targets) {
-    env.SEAM_TARGETS = JSON.stringify(targets.map(({ address, method, status }) => ({ address, method, status })));
+    env.SEAM_TARGETS = JSON.stringify(targets.map(({ address, method, status, keys }) => ({ address, method, status, keys })));
     for (const target of targets.filter(t => t.bearer)) {
       env.SEAM_LIVE_BEARER = liveBearer(target.address);
       env.SEAM_LIVE_ORIGIN = new URL(target.address).origin;

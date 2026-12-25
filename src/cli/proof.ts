@@ -35,7 +35,8 @@ interface Source {
 export function proofKeys(ctx: Ctx): (path: string) => string {
   const files = new Map(ctx.plan ? plannedFiles(ctx.plan).map(({ file }) => [file.path, file]) : []);
   const paths = [...files.keys()];
-  const lock = hash(JSON.stringify(ctx.lock));
+  // A grade earned before every named case had to reach this file needs a fresh review.
+  const lock = hash(JSON.stringify(['per-case-v1', ctx.lock]));
   const sources = new Map<string, Source>();
   function source(path: string): Source {
     const cached = sources.get(path);

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from 'vitest';
 import { draftReport } from '../../src/cli/draft.ts';
@@ -40,4 +40,76 @@ test('draft IDs survive a checkout with Windows line endings', () => {
     return result.draftId;
   };
   expect(id('\r\n')).toEqual(id('\n'));
+});
+
+function rebuild() {
+  const root = scratchDir('source-coverage-');
+  mkdirSync(join(root, 'plan'));
+  mkdirSync(join(root, 'legacy/src'), { recursive: true });
+  const put = (path: string, text: string) => writeFileSync(join(root, path), text);
+  const plan = { ...JSON.parse(PLAN_TEXT), appRoot: 'replacement', legacyRoot: 'legacy' };
+  put('legacy/src/App.tsx', 'export default function App() {}');
+  put('legacy/src/db.sql', 'select 1');
+  put('plan/plan.json', JSON.stringify(plan));
+  put('plan/FEATURES.md', '# Pricing\n\n- P-pricing-1 Add prices\n+ P-pricing-2 Zero prices');
+  put('plan/inventory.md', '# Sources\r\n- src/App.tsx displays total\r\n- Check data sharing P-pricing-2');
+  put('plan/trace.json', JSON.stringify([{ text: '- src/App.tsx displays total', promises: ['P-pricing-1'] }]));
+  const preview = () => draftReport(root, 'preview');
+  return { put, preview, plan, root };
+}
+
+test('a missing legacyRoot cannot turn a rebuild into a greenfield project', () => {
+  const { put, plan, preview } = rebuild();
+  put('plan/plan.json', JSON.stringify({ ...plan, legacyRoot: null }));
+  expect(preview).toThrow(/legacyRoot/);
+});
+
+test('report exact links and unaccounted sources without copying inventory or feature text', () => {
+  const { preview, put } = rebuild();
+  const result = preview();
+  if (!('draftId' in result)) throw new Error('Missing preview');
+  expect(result.sourceCoverage).toEqual({
+    links: [
+      { id: 'P-pricing-1', featureLines: [3], inventoryLines: [2], sources: ['src/App.tsx'] },
+      { id: 'P-pricing-2', featureLines: [4], inventoryLines: [3], sources: [] },
+      { id: 'P-greeting-1', featureLines: [], inventoryLines: [], sources: [] },
+    ],
+    unmappedSources: ['src/db.sql'], unlinkedInventoryLines: [3],
+  });
+  put('plan/inventory.md', '- src/App.tsx displays total\n- src/db.sql P-pricing-2');
+  expect(preview()).toMatchObject({ sourceCoverage: { unmappedSources: [], unlinkedInventoryLines: [] } });
+});
+
+test('a deleted feature still listed in trace.json must be reconciled', () => {
+  const { put, preview } = rebuild();
+  put('plan/inventory.md', '- src/App.tsx P-pricing-1');
+  expect(preview).toThrow(/trace.json.*no matching bullet/);
+});
+
+test('a plus bullet or an ID inside another identifier cannot quietly disappear from the plan', () => {
+  const { put, preview } = rebuild();
+  for (const line of ['+ Retain downloads', '- P-pricing-1-old renamed', '- SampleP-pricing-1 renamed']) {
+    put('plan/FEATURES.md', '- P-pricing-1 Add prices\n' + line);
+    expect(preview).toThrow(/no promise covers/);
+  }
+});
+
+test('an empty or unrelated source tree cannot stand in for the original app', () => {
+  const { put, preview, root } = rebuild();
+  rmSync(join(root, 'legacy'), { recursive: true });
+  mkdirSync(join(root, 'legacy'));
+  expect(preview).toThrow(/no surveyed source/i);
+  put('legacy/another.ts', 'export {}');
+  expect(preview).toThrow(/no inventory bullet names/i);
+});
+
+test('repeated exact mappings keep all promises, even an obsolete one that needs review', () => {
+  const { put, preview } = rebuild();
+  const row = (id: string) => ({ text: '- src/App.tsx displays total', promises: [id] });
+  put('plan/trace.json', JSON.stringify([row('P-missing-1'), row('P-pricing-1')]));
+  expect(preview).toThrow(/P-missing-1.*no such promise/);
+  put('plan/trace.json', JSON.stringify([row('P-pricing-2'), row('P-pricing-1')]));
+  expect(preview()).toMatchObject({ sourceCoverage: { links: [
+    { sources: ['src/App.tsx'] }, { sources: ['src/App.tsx'] }, { sources: [] },
+  ] } });
 });
