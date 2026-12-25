@@ -71,6 +71,7 @@ test('baseline requires contracts, coverage and unmodified bodies, and rejects u
   expect(baseline).toThrow(/contracts may not contain code/);
   write('replacement/contracts/money.ts', 'export type Money = number;');
   expect(baseline).toThrow(/needs a test/);
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules'), join(root, 'node_modules'), 'junction');
   write('tests/add.test.ts', tests);
   expect(baseline()).toHaveProperty('baselineId');
   write(key, 'export const total = () => 1;');
@@ -96,6 +97,7 @@ test('bundled CLI carries a fresh rebuild through offline proof and reports the 
   const report = cli('guided', 'verify', baselineId);
   expect(report).toMatchObject({ baselineId, draftId: id, guarded: false, ownerApproval: false,
     independentReview: false, typeChecked: [key], liveServicesVerified: false, readyForCutover: false, passed: ['P-pricing-1', 'P-pricing-2'] });
+  expect(report.testTypesChecked).toEqual(['tests/add.test.ts']);
   expect(report.sourceCoverage).toEqual(draft.sourceCoverage);
   expect(report.sourceCoverage.links[0]).toEqual({
     id: 'P-pricing-1', sources: ['src/App.tsx'], inventoryLines: [1], featureLines: [1],
@@ -120,3 +122,31 @@ test('a JavaScript module cannot bypass contract rules in an app-relative contra
   write('replacement/contracts/helper.js', 'export const sum = (a, b) => a + b;');
   expect(() => run('baseline')).toThrow(/contract scripts must be .ts/);
 });
+
+test('reject a test that Vitest can run but TypeScript cannot compile before freezing it', () => {
+  const { root, run, tests, write } = project();
+  run('scaffold');
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules'), join(root, 'node_modules'), 'junction');
+  write('tests/add.test.ts', tests.replace('total(4, 1)', 'total(...[4, 1].map(Number))'));
+  expect(() => run('baseline')).toThrow(/TS2556/);
+  write('tests/add.test.ts', tests);
+  write('tests/real/service.test.ts', 'const unrelated: never = true;');
+  expect(run('baseline')).toMatchObject({ testTypesChecked: ['tests/add.test.ts'] });
+}, 30000);
+
+test('an inferred return is unknown on the untouched skeleton and checked on the implementation', () => {
+  const { root, plan, write, key, tests } = project();
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules'), join(root, 'node_modules'), 'junction');
+  plan.seams[0].files[0].exports[0].signature = 'total(a: number, b: number)';
+  write('plan/plan.json', JSON.stringify(plan));
+  const { draft } = previewInputs(root);
+  guided(root, ['scaffold', draft.draftId]);
+  const skeleton = readFileSync(join(root, key), 'utf8');
+  write('tests/add.test.ts', tests.replace('total(4, 1)', 'total(4, 1).price'));
+  const before = guided(root, ['baseline', draft.draftId]);
+  expect(readFileSync(join(root, key), 'utf8')).toBe(skeleton);
+  if (!('baselineId' in before) || !before.baselineId) throw new Error('Expected a baseline');
+  const id = before.baselineId;
+  write(key, skeleton.replace(SKELETON_THROW, 'return a + b;'));
+  expect(() => guided(root, ['verify', id])).toThrow(/TS2339.*price/);
+}, 30000);
