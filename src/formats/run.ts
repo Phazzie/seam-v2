@@ -26,6 +26,9 @@ export const RunSchema = z.strictObject({
   notes: z.record(z.string(), z.array(z.string())),
   /** Promise ids the owner marked as honest empty cases, so a hollow pass is allowed. */
   exemptions: z.array(z.string()),
+  rehearsal: z.strictObject({
+    revision: z.string().regex(/^[a-f0-9]{64}$/), at: z.number(), suites: z.array(z.string()).min(1),
+  }).optional(),
   live: z.strictObject({ revision: z.string(), at: z.number(), phase: z.string() }).optional(),
   /** Addresses the probe actually called, and where the answer was saved. */
   probes: z.array(z.strictObject({ address: z.string(), status: z.number().int(), saved: z.string(), id: z.string().optional(), digest: z.string().optional(), captured: z.number().optional() })),

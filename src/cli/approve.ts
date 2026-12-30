@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { LOCK_PATH } from '../formats/lock.ts';
 import type { ApprovalRecord } from '../formats/state.ts';
 import { removeFile } from '../lib/atomic.ts';
-import { unticked } from '../pipeline/cutover.ts';
+import { cutoverEvidence, requireRehearsalPlan } from './cutover-evidence.ts';
 import { flipBlock } from '../pipeline/flip.ts';
-import { listFiles, readText } from './pipeio.ts';
+import { listFiles } from './pipeio.ts';
 import { writeLock } from '../lib/fingerprint.ts';
 import { logLine } from '../lib/log.ts';
 import { readState, updateStateLocked, withLock } from '../lib/store.ts';
@@ -42,7 +42,7 @@ export function approveProblem(ctx: Ctx, pending: Pending, phase: Phase = ctx.st
   if (pending.kind === 'reopen' && (!pending.fingerprints[NEXT_PLAN] || !pending.fingerprints['plan/plan.json'])) return STALE;
   if (!sameFingerprints(fingerprintsFor(ctx, pending.kind), pending.fingerprints)) return STALE;
   if (pending.kind === 'freeze') {
-    try { requireRebuildCoverage(ctx); requireCaptures(ctx); } catch (error) { return error instanceof Error ? error.message : 'Check the freeze evidence.'; }
+    try { requireRebuildCoverage(ctx); requireCaptures(ctx); requireRehearsalPlan(ctx); } catch (error) { return error instanceof Error ? error.message : 'Check the freeze evidence.'; }
   }
   if (pending.kind === 'features') {
     const gaps = legacyIssues(ctx);
@@ -53,16 +53,12 @@ export function approveProblem(ctx: Ctx, pending: Pending, phase: Phase = ctx.st
     const block = flipBlock(ctx.plan, ctx.state, listFiles(ctx.root, 'tests/real'));
     if (block !== null) return block;
   }
-  if (pending.kind === 'cutover') {
-    const text = readText(ctx.root, 'CUTOVER.md');
-    if (text === null) return 'CUTOVER.md is missing';
-    const left = unticked(text);
-    if (left.length > 0) return `still unticked: ${left.join(', ')}`;
-  }
+
   if (pending.kind === 'flips' || pending.kind === 'cutover') {
     try {
       requireCompleted(ctx);
       requireLive(ctx);
+      if (pending.kind === 'cutover') cutoverEvidence(ctx);
     } catch (error) {
       return error instanceof Error ? error.message : 'Cannot confirm the completed files.';
     }

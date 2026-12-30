@@ -61,3 +61,9 @@ This check identifies common Next.js and SvelteKit entry points by filename. Cus
 Keep the active plan in `plan/plan.json` and provide a separate candidate at `plan/plan.next.json`. Run `seam request reopen`. The owner sees changes to promise text, locations and exported signatures, including rewrites under the same identifier. Review other fields separately, including step order, service definitions and configuration. An unchanged comparison says nothing about semantic equivalence. Both plans are fingerprinted. If either changes, request a fresh review. Older pending reopen requests without a candidate fingerprint must be replaced.
 
 Approval records the review only. It leaves the active plan, phase, halt and existing lock intact.
+
+## Rebuild release evidence in 0.3.6
+
+Guarded rebuilds require a [frozen recovery plan and rollback test](templates/CUTOVER.md). Prepare both before requesting freeze. During flip, `seam cutover` reruns the offline suite in a disposable copy and requires an executed promise in the rollback suite. A new rehearsal clears the old result. Test failure, changed build inputs or superseded live and review records require fresh evidence. If an earlier freeze lacks these inputs, preserve the current release and prepare a separate copy for owner review. Guided verification does not confer guarded approval.
+
+Each planned seam must appear exactly once in CUTOVER.md. Further owner checks are welcome. Editing that checklist or changing the run record after requesting approval invalidates the pending request. Approval is a workflow decision. The operator remains responsible for actual deployments and recovery.

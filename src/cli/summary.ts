@@ -1,3 +1,4 @@
+import { cutoverEvidence } from './cutover-evidence.ts';
 // What the owner is shown before approving, in plain words (stage 1: the phase, the counts and the fingerprinted files;
 // stage 2 adds the full freeze page). It is written when the request is made and kept in `.seam/pending.json`, so what
 // the owner reads in the window is exactly what was asked for. The code is not part of it: the window shows that apart.
@@ -45,6 +46,7 @@ export function summaryOf(ctx: Ctx, kind: Kind, fingerprints: Record<string, str
     lines.push(features?.trim() ? 'Features for review\n' + features.trim() : 'No feature list has been supplied.');
   }
   if (kind === 'edit') return [...lines, ...EDIT_NOTE].join('\n');
+  if (kind === 'cutover') lines.push(cutoverEvidence(ctx));
   if (kind === 'freeze' && ctx.plan !== null) lines.push(showFreezePage(ctx));
   if (kind === 'reopen') {
     // Compare precisely the two snapshots this approval binds, even with a stale caller context.

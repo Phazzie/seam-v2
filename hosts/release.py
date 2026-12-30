@@ -12,7 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = "skills/seam-v2/"
 DOCS = ("REBUILD.md", "GUIDED.md", "OPENAI.md", "VERIFICATION.md", "SERVICES.md",
-        "templates/CONTRACT.md", "templates/UI-FAILURE-STATES.md", "templates/MIGRATION.md")
+        "templates/CONTRACT.md", "templates/UI-FAILURE-STATES.md", "templates/MIGRATION.md", "templates/CUTOVER.md")
 
 
 def check_inputs():
