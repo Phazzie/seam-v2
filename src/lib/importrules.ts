@@ -1,3 +1,4 @@
+import { mockBindings } from '../pipeline/mock-bindings.ts';
 // Which imports a code file may have: a package the plan lists, a file the plan lists, or something
 // its own plan entry names. Anything else is a way to pull in code nobody approved.
 import { posix } from 'node:path';
@@ -40,7 +41,20 @@ export function importAllowed(spec: string, path: string, plan: Plan): boolean {
   if (spec.includes('\\')) return false;
   const own = plan.seams.flatMap((s) => s.files).find((f) => fromRepoRoot(plan, f.path) === path);
   const named = own?.imports ?? [];
-  if (RELATIVE.test(spec)) return knownFiles(plan, named).has(withoutExtension(posix.join(posix.dirname(path), spec)));
+  if (RELATIVE.test(spec)) {
+    const target = posix.join(posix.dirname(path), spec);
+    if (knownFiles(plan, named).has(withoutExtension(target))) return true;
+    if (own?.kind !== 'mock' || !own.mockBindings) return false;
+    const seam = plan.seams.find(s => s.files.includes(own));
+    if (!seam) return false;
+    try {
+      return mockBindings(plan, { seam, file: own }).some(({capture}) =>
+        target === capture.path || target === withoutExtension(capture.path));
+    } catch (error) {
+      if (error instanceof Error) return false;
+      throw error;
+    }
+  }
   if (spec.split('/').some((part) => part === '' || part === '.' || part === '..' || part === 'node_modules' || part.includes('%'))) return false;
   return named.includes(spec) || plan.packages.includes(spec) || plan.packages.includes(packageName(spec));
 }

@@ -2,12 +2,12 @@
 // the git steps the main AI is not allowed to run itself.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { loadRun } from '../formats/run.ts';
 import { loadLock } from '../formats/lock.ts';
 import { atomicWrite } from '../lib/atomic.ts';
-import { captures } from '../pipeline/captures.ts';
-import { requireCaptures, requireLive } from './service-proof.ts';
+import { generateMocks } from './generate-mocks.ts';
+import { requireLive } from './service-proof.ts';
 import { withLock } from '../lib/store.ts';
 import { requireCompleted } from './proof.ts';
 import { runPromises } from './verify.ts';
@@ -15,9 +15,7 @@ import { ciProblems } from '../pipeline/ci.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import { checklist, tick, unticked } from '../pipeline/cutover.ts';
 import { commitArgv } from '../pipeline/git.ts';
-import { mockText } from '../pipeline/mocks.ts';
 import { buildable, plannedFiles } from '../pipeline/planfiles.ts';
-import { SKELETON_THROW } from '../pipeline/skeleton.ts';
 import { styleProblems } from '../pipeline/style.ts';
 import type { Ctx } from '../types.ts';
 import { acceptLocked } from './accept.ts';
@@ -34,28 +32,8 @@ function save(ctx: Ctx, rel: string, text: string): void {
   acceptLocked(ctx, rel);
 }
 
-/** Write a starting mock for each mock file that is still a skeleton, from the first saved fixture of its seam. */
 export function writeMocks(ctx: Ctx): string {
-  if (ctx.plan === null) throw new Error('There is no plan.');
-  requireCaptures(ctx);
-  const cases = captures(ctx.plan);
-  const mocks = plannedFiles(ctx.plan).filter((item) => item.file.kind === 'mock');
-  if (mocks.length === 0) return 'The plan has no mock files.';
-  const wrote: string[] = [];
-  withLock(ctx.root, () => {
-    for (const item of mocks) {
-      const key = placePlanPath(ctx.root, ctx.appRoot, item.file.path);
-      const current = readText(ctx.root, key);
-      if (current !== null && !current.includes(SKELETON_THROW)) continue;
-      const saved = cases.find(c => c.seam === item.seam.id && !c.fault)?.path;
-      if (saved === undefined) continue;
-      const name = saved.split('/').pop()?.replace(/\.ts$/, '') ?? 'answer';
-      const specifier = './' + relative(dirname(key), saved.slice(0, -3)).replace(/\\/g, '/');
-      save(ctx, key, mockText(item.seam.id, item.file, name, specifier));
-      wrote.push(item.file.path);
-    }
-  });
-  return wrote.length === 0 ? 'No mock was still a skeleton with a saved fixture.' : `Wrote ${wrote.join(', ')}.`;
+  return generateMocks(ctx, save);
 }
 
 /** Save a copy, or compare the current file with that copy. Only class names and style values may differ. */

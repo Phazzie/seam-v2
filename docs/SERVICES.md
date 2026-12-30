@@ -81,3 +81,18 @@ Old frozen projects need an owner-reviewed plan change and fresh evidence.
 A project with no external services can skip the live commands. Audit that declaration
 against the original application's dependencies. A green offline CI run by itself
 does not certify service availability or a production deployment.
+
+## Generate a mock from specific responses
+
+For automatic generation add a `mockBindings` array to the mock file entry. Each exported function needs exactly one binding. Name an existing service in the same seam, a success or fault capture and the promise whose test checks that result. For example, a file with two exports might contain the following property.
+
+```text
+"mockBindings": [
+  {"name":"price","service":"catalog","outcome":"success","promise":"P-pricing-1"},
+  {"name":"missingTax","service":"tax","outcome":"fault","promise":"P-pricing-2"}
+]
+```
+
+Provide explicit TypeScript return contracts for the saved JSON. After probing and freezing, run `seam mocks` with the original skeletons and failing tests in place. The command checks captured file digests, compiles proposed mocks and runs offline tests in disposable copies. Each linked test must detect removing that export’s return value. Assert the expected fields and values as well. Generation skips edited files. Review, normal grading and real service testing remain necessary.
+
+The generator supports direct fixture returns. Write a custom implementation for transformations, asynchronous behavior and request-dependent responses. Older plans without bindings remain readable. Automatic generation requires explicit bindings even for one service. Keep synthetic failures separate from real captures.

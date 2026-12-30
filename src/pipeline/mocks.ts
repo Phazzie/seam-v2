@@ -1,21 +1,21 @@
-// A mock file that re-exports a saved fixture. Builders still fill mock files that are in the
-// build order; this is only the starting point the probe leaves behind.
-import { formatHeader } from '../formats/header.ts';
+import { posix } from 'node:path';
 import type { FilePlan } from '../formats/plan.ts';
+import type { mockBindings } from './mock-bindings.ts';
+import { skeletonText, SKELETON_THROW } from './skeleton.ts';
 
-/** A mock whose body returns the saved fixture. `importPath` is the module specifier, without an extension. */
-export function mockText(seam: string, file: FilePlan, name: string, importPath: string): string {
-  const exp = file.exports[0];
-  if (exp === undefined) throw new Error(`${file.path} has no export, so no mock can be written for it.`);
-  return [
-    formatHeader(seam, file),
-    '',
-    `import { ${name} } from '${importPath}';`,
-    '',
-    `export function ${exp.signature} {`,
-    ...file.steps.map((step, index) => `  // Step ${index + 1}: ${step}`),
-    `  return ${name};`,
-    '}',
-    '',
-  ].join('\n');
+/** Keep the generated header, type imports, step markers and all function signatures. */
+export function mockText(seam: string, file: FilePlan, key: string, bindings: ReturnType<typeof mockBindings>, omit?: number): string {
+  const imports = new Set<string>();
+  let index = 0;
+  const skeleton = skeletonText(seam, file);
+  const text = skeleton.split('\n').map(line => {
+    if (line !== '  ' + SKELETON_THROW) return line;
+    const i = index++;
+    const { name, path } = bindings[i].capture;
+    const spec = posix.relative(posix.dirname(key), path.slice(0, -3));
+    imports.add(`import { ${name} } from '${spec.startsWith('.') ? spec : './' + spec}';`);
+    return i === omit ? '  return undefined;' : '  return ' + name + ';';
+  }).join('\n');
+  if (!index || index !== bindings.length) throw new Error('Unexpected mock skeleton for ' + key);
+  return text.replace('*/\n\n', '*/\n\n' + [...imports].join('\n') + '\n');
 }

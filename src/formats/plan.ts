@@ -34,6 +34,10 @@ export const FilePlanSchema = z.strictObject({
   outputs: headerText,
   imports: z.array(z.string()),
   typeImports: z.array(TypeImportSchema).optional(),
+  mockBindings: z.array(z.strictObject({
+    name: headerText, service: headerText, outcome: z.enum(['success', 'fault']),
+    promise: z.string().regex(PROMISE_ID_PATTERN),
+  })).min(1).optional(),
   exports: z.array(z.strictObject({ name: z.string().min(1), signature: z.string().min(1) })),
   steps: z.array(headerText).min(3, 'needs at least 3 steps, each one specific and checkable'),
   promises: z.array(
@@ -44,6 +48,9 @@ export const FilePlanSchema = z.strictObject({
   ),
   estLines: z.number().int().nonnegative(),
 }).superRefine((file, ctx) => {
+  if (file.mockBindings && file.kind !== 'mock') {
+    ctx.addIssue({ code: 'custom', path: ['mockBindings'], message: 'Only mock files can select captured responses.' });
+  }
   if (!file.typeImports?.length) return;
   if (!modulePath(file.path) || /^contracts\//i.test(file.path) || file.kind === 'config') {
     ctx.addIssue({ code: 'custom', path: ['path'], message: 'Type imports require an app-relative TypeScript source file.' });

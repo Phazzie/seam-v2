@@ -64,6 +64,35 @@ function baselineHost(host: ts.CompilerHost, skeletons: Set<string>): ts.Compile
   };
 }
 
+function compilerHost(root: string, plan: Plan, options: ts.CompilerOptions) {
+  // The plugin bundles the compiler, but declaration files belong to the project's installation.
+  const lib = [join(root, plan.appRoot), root].map(base => join(base, 'node_modules/typescript/lib'))
+    .find(dir => existsSync(join(dir, ts.getDefaultLibFileName(options))));
+  if (!lib) throw new Error('Install TypeScript locally in the project or replacement to verify TypeScript sources and tests.');
+  const host = ts.createCompilerHost(options);
+  host.getCurrentDirectory = () => root;
+  host.getDefaultLibLocation = () => lib;
+  host.getDefaultLibFileName = opts => join(lib, ts.getDefaultLibFileName(opts));
+  return host;
+}
+
+/** Validate fixture values against the declared returns without writing a candidate to disk. */
+export function checkMockTypes(root: string, plan: Plan, files: {key: string; text: string}[]) {
+  const { options, declarations } = optionsFor(root, plan);
+  const host = compilerHost(root, plan, options);
+  const names = files.map(file => join(root, file.key));
+  const key = (path: string) => host.getCanonicalFileName(resolve(path));
+  const replacements = new Map(files.map((file,i) => [key(names[i]), file.text]));
+  const read = host.getSourceFile.bind(host);
+  host.getSourceFile = (path, target, ...rest) => {
+    const text = replacements.get(key(path));
+    return text === undefined ? read(path, target, ...rest) : ts.createSourceFile(path, text, target, true);
+  };
+  const program = ts.createProgram([...names, ...declarations], options, host);
+  for (const name of names) if (!program.getSourceFile(name)) throw new Error('Expected TypeScript mock ' + name);
+  checkDiagnostics(root, ts.getPreEmitDiagnostics(program));
+}
+
 // Use the same offline suite discovery as the runtime checks. Keep the application
 // graph separate so test globals cannot make a broken production import compile.
 export function checkTypes(root: string, plan: Plan, phase: 'baseline' | 'verify' = 'verify'): string[] {
@@ -74,14 +103,7 @@ export function checkTypes(root: string, plan: Plan, phase: 'baseline' | 'verify
   const checkApp = phase === 'verify' && names.length > 0;
   if (!checkApp && !suites.length) return [];
   const { options, declarations } = optionsFor(root, plan);
-  // The plugin bundles the compiler, but declaration files belong to the project's installation.
-  const lib = [join(root, plan.appRoot), root].map(base => join(base, 'node_modules/typescript/lib'))
-    .find(dir => existsSync(join(dir, ts.getDefaultLibFileName(options))));
-  if (!lib) throw new Error('Install TypeScript locally in the project or replacement to verify TypeScript sources and tests.');
-  const host = ts.createCompilerHost(options);
-  host.getCurrentDirectory = () => root;
-  host.getDefaultLibLocation = () => lib;
-  host.getDefaultLibFileName = opts => join(lib, ts.getDefaultLibFileName(opts));
+  const host = compilerHost(root, plan, options);
   if (checkApp) checkDiagnostics(root, ts.getPreEmitDiagnostics(ts.createProgram(names, options, host)));
 
   if (suites.length) {
