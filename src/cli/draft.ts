@@ -7,6 +7,7 @@ import { orderProblems } from '../pipeline/order.ts';
 import { placePlanPath } from '../pipeline/place.ts';
 import { buildable, plannedFiles } from '../pipeline/planfiles.ts';
 import { skeletonsOf } from '../pipeline/skeleton.ts';
+import { behaviorReview } from '../pipeline/behavior-review.ts';
 import { sourceCoverage } from '../pipeline/source-coverage.ts';
 import { routeFiles } from '../pipeline/survey.ts';
 import { featureLines, parseTrace, uncovered } from '../pipeline/trace.ts';
@@ -83,12 +84,15 @@ export function previewInputs(root: string) {
     }
   }
   if (problems.length) throw new Error(problems.join('\n'));
+  const coverage = plan.legacyRoot === null ? null : sourceCoverage(plan, sources, features, inventory, trace);
+  const review = behaviorReview(plan, sources, coverage);
+  if (review.problems.length) throw new Error(review.problems.join('\n'));
   const draft = {
     evidence, draftId: hash(JSON.stringify({ plan, inventory, features, trace })),
     buildOrder: plan.buildOrder,
     services: plan.seams.map(s => ({ seam: s.id, declared: s.services.map(service => service.name) })),
     skeletons: skeletonsOf(plan),
-    sourceCoverage: plan.legacyRoot === null ? null : sourceCoverage(plan, sources, features, inventory, trace),
+    sourceCoverage: coverage, behaviorReview: review.report,
     next: 'Review unmapped sources and promises without source links. Compare declared services with actual dependencies. For separate offline work use guided scaffold with this draft ID. For enforcement use the guarded workflow from the start.',
   };
   return { plan, draft };

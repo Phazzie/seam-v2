@@ -113,3 +113,25 @@ test('repeated exact mappings keep all promises, even an obsolete one that needs
     { sources: ['src/App.tsx'] }, { sources: ['src/App.tsx'] }, { sources: [] },
   ] } });
 });
+
+test('linked source tests still need a behavior decision before a strict rebuild', () => {
+  const { put, plan, preview } = rebuild();
+  put('legacy/src/view.test.ts', 'test("does not expose a private reply", () => {})');
+  put('plan/inventory.md', '- src/App.tsx displays total\n- src/view.test.ts P-pricing-2 P-greeting-1');
+  put('plan/FEATURES.md', '- P-pricing-1 Add\n- P-pricing-2 Zero\n- P-greeting-1 Greeting');
+  expect(preview()).toMatchObject({ behaviorReview: { mode: 'absent', unreviewedTests: ['src/view.test.ts'] } });
+  const entry = (promise: string, source: string) => ({
+    promise, source, action: 'Open the page', outcome: 'Show prices', failure: 'Hide restricted data', test: 'Reload as guest',
+  });
+  const items = [entry('P-pricing-1', 'src/App.tsx'), entry('P-pricing-2', 'src/view.test.ts')];
+  plan.behaviorReview = { version: 1, items, exclusions: [] };
+  const save = () => put('plan/plan.json', JSON.stringify(plan));
+  save();
+  expect(preview).toThrow(/P-greeting-1/);
+  items.push(entry('P-greeting-1', 'src/view.test.ts'));
+  save();
+  expect(preview()).toMatchObject({ behaviorReview: { mode: 'strict', unreviewedTests: [], reviewedPromises: 3 } });
+  items[0].source = 'src/db.sql';
+  save();
+  expect(preview).toThrow(/inventory/i);
+});

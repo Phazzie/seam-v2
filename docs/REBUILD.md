@@ -58,3 +58,25 @@ If the intended result is a separate working replacement with offline evidence, 
 Carry the source revision, proposal files, draft ID, unresolved differences and next action. Recompute the draft ID before relying on the proposal on another host. Never share approval codes, credentials or private transcripts. For an initialized workspace use the same project and its existing data directory, start with `seam report`, and resolve missing evidence before continuing. Never transplant .seam records or use a draft to bypass a pending decision.
 
 On a host with verified hooks and actor attribution start a new isolated project only once with `seam init --legacy legacy --app-root replacement`. Confirm the replacement is empty. The coordinator requests features, probes real services, checks the plan, generates the real skeletons and freezes the tests with owner approval. Builders, describers and checkers must supply their own evidence. Follow [verification](VERIFICATION.md) and [services](SERVICES.md) for grading, switching, rechecking and cutover. Missing enforcement stays visible. Ordinary ChatGPT sessions cannot inherit desktop approval or editor hook state from a ZIP.
+
+## Review behavior before scaffolding
+
+For a rebuild, opt in by adding this property inside plan/plan.json. Supply at least one item per promise. Each ID must appear in FEATURES.md and share an inventory bullet with the exact surveyed source path.
+
+```text
+"behaviorReview": {
+  "version": 1,
+  "items": [{
+    "promise": "P-turn-1", "source": "src/App.tsx",
+    "action": "Refresh after one admission",
+    "outcome": "Keep waiting for the second admission",
+    "failure": "Do not disclose either declaration",
+    "test": "Inspect both session responses after refresh"
+  }],
+  "exclusions": []
+}
+```
+
+Preview lists recognizable test files under unreviewedTests even without this section. In strict mode name each such file in an item or explain it once in exclusions, for example {"source":"tests/demo.ts","reason":"Only launches the obsolete demo"}. A file can contain many cases. Review each case yourself and add more items as needed. File names can miss custom test conventions or flag helpers. A decision records intent. It cannot demonstrate execution or parity.
+
+Use [contract examples](templates/CONTRACT.md), [visible failure states](templates/UI-FAILURE-STATES.md) and [migration checks](templates/MIGRATION.md) when drafting. Keep sensitive details out of plans and freeze pages.

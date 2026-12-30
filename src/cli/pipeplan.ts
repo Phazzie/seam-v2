@@ -153,12 +153,12 @@ export async function checkTests(ctx: Ctx, run?: ExamRunner): Promise<string> {
 export function showFreezePage(ctx: Ctx): string {
   const plan = planOf(ctx);
   const run = loadRun(ctx.root);
-  const { problems, coverage } = reviewCoverage(ctx, true);
+  const { problems, coverage, behaviorReview } = reviewCoverage(ctx, true);
   return freezePage({
     plan,
     vague: vagueSteps(plan),
     uncovered: problems,
-    coverage,
+    coverage, behaviorReview,
     exemptions: run.exemptions,
     addresses: run.probes.map((probe) => probe.address + ' (HTTP ' + probe.status + ')'),
   });
