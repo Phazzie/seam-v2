@@ -12,9 +12,15 @@ import { buildable } from '../pipeline/planfiles.ts';
 import { surveyedSources } from './inventory.ts';
 import { readText } from './pipeio.ts';
 
-export const TABLE_PATH = 'tests/seam-tables.test.ts';
+const TABLE_PATH = 'tests/seam-tables.test.ts';
 type Project = {root: string; appRoot: string; plan: Plan | null};
 const supported = /\.[cm]?[jt]sx?$/i;
+
+// When the reference is the repository root only the replacement tree is writable.
+export function tablePath({root,appRoot,plan}: Project) {
+  const legacy = effectiveLegacyRoot(plan,loadEnv(root));
+  return legacy && resolve(root,legacy) === resolve(root) ? placePlanPath(root,appRoot,TABLE_PATH) : TABLE_PATH;
+}
 
 function unwrap(value: ts.Expression): ts.Expression {
   while (ts.isAsExpression(value) || ts.isSatisfiesExpression(value) || ts.isParenthesizedExpression(value)) {
@@ -91,14 +97,14 @@ function describe(tables: ReturnType<typeof selectedTables>) {
 }
 
 export function tableTests(ctx: Project): string {
-  return render(selectedTables(ctx));
+  return render(selectedTables(ctx),tablePath(ctx));
 }
 
-function render(tables: ReturnType<typeof selectedTables>): string {
+function render(tables: ReturnType<typeof selectedTables>, destination: string): string {
   const lines = ["import { expect, test } from 'vitest';"];
   const cases: string[] = [];
   tables.forEach(({handler,path,promise,values,expect},i)=>{
-    const spec = posix.relative('tests',path).replace(supported,'');
+    const spec = posix.relative(posix.dirname(destination),path).replace(supported,'');
     const target = spec.startsWith('.') ? spec : './'+spec;
     lines.push(`import { ${handler} as subject${i} } from ${JSON.stringify(target)};`);
     values.forEach((input,j)=>{
@@ -114,9 +120,10 @@ function render(tables: ReturnType<typeof selectedTables>): string {
 export function requireTableTests(ctx: Project) {
   const tables = selectedTables(ctx);
   if (!tables.length) return [];
-  const current = readText(ctx.root,TABLE_PATH);
-  if (!current || normalize(current) !== normalize(render(tables))) {
-    throw new Error('Missing or changed '+TABLE_PATH+'. Review the source table and regenerate before freezing.');
+  const destination = tablePath(ctx);
+  const current = readText(ctx.root,destination);
+  if (!current || normalize(current) !== normalize(render(tables,destination))) {
+    throw new Error('Missing or changed '+destination+'. Review the source table and regenerate before freezing.');
   }
   return describe(tables);
 }

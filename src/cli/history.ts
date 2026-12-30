@@ -1,4 +1,5 @@
 // Compare committed snapshots without checking out old code or trusting commit authors or timestamps.
+import { historyEnvironment } from '../config/cli.ts';
 import { execFileSync } from 'node:child_process';
 import { hashFile } from '../lib/text.ts';
 
@@ -6,11 +7,11 @@ type Snapshot = Record<string,string>;
 
 export function history(root: string, earlier: string, baseline: Snapshot, current: Snapshot, paths: string[]) {
   if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(earlier)) throw new Error('Supply a full baseline commit ID.');
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key])=>!/^GIT_/i.test(key)));
+  const env = historyEnvironment();
   function git(...args: string[]) {
     try {
       return execFileSync('git',['--no-pager','--no-replace-objects','--literal-pathspecs',...args],{
-        cwd:root, env:{...env,GIT_NO_LAZY_FETCH:'1',GIT_TERMINAL_PROMPT:'0'},
+        cwd:root, env,
         maxBuffer:16*1024*1024, timeout:10000, stdio:['ignore','pipe','pipe'],
       });
     } catch {

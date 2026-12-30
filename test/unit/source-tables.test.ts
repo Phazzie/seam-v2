@@ -63,3 +63,17 @@ test('inventory shows row counts without original values or importing the refere
   put('legacy/src/rules.ts','const RULES = [["first"], [computed()]]');
   expect(()=>tableTests(ctx)).toThrow(/literal/);
 });
+
+test('a repository-root reference keeps generated tests and relative imports inside the replacement',()=>{
+  const {root,ctx,implement,promise,put}=example();
+  symlinkSync(resolve(import.meta.dirname,'../../node_modules'),join(root,'node_modules'),'junction');
+  ctx.plan.legacyRoot='.';
+  ctx.plan.behaviorReview.tables[0].source='legacy/src/rules.ts';
+  implement(17);
+  const content=tableTests(ctx);
+  expect(content).toContain('"../src/pricing/total"');
+  expect(coverageProblems(ctx).join()).toContain('replacement/tests/seam-tables.test.ts');
+  put('replacement/tests/seam-tables.test.ts',content);
+  expect(coverageProblems(ctx)).toEqual([]);
+  expect(runPromises(ctx,[promise])[0].passed).toBe(true);
+},30000);

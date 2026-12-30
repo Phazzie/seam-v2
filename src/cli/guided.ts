@@ -48,7 +48,7 @@ function snapshot(root: string, { plan, files, draft }: ReturnType<typeof inputs
   };
 }
 
-const usage = 'Use guided scaffold <draftId>, guided baseline <draftId>, guided status <baselineId> guided verify <baselineId> or guided history <baselineId> <commit>.';
+const usage = 'Use guided scaffold <draftId>, guided baseline <draftId>, guided status <baselineId>, guided verify <baselineId> or guided history <baselineId> <commit>.';
 
 export function guided(cwd: string, args: string[]) {
   const [action, expected, commit] = args;

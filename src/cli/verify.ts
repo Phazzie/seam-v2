@@ -1,4 +1,4 @@
-import { requireTableTests, TABLE_PATH } from './source-tables.ts';
+import { requireTableTests, tablePath } from './source-tables.ts';
 // Run local Vitest in a disposable copy. No npx downloads, shell interpolation or live source rewrites.
 // This isolates worktree changes, not hostile code. Only use trusted projects and dependencies.
 import { spawnSync } from 'node:child_process';
@@ -94,7 +94,8 @@ export function runPromises(ctx: VerificationProject, ids: string[], replace?: {
   return execute(ctx, files, args, replace, undefined, (data, cwd, status) => {
     const measured = results(data, ids, files, cwd, all);
     if (tables.length) {
-      const titles = data.testResults.filter(s=>relative(cwd,resolve(cwd,s.name)).replaceAll('\\','/') === TABLE_PATH)
+      const destination = tablePath(ctx);
+      const titles = data.testResults.filter(s=>relative(cwd,resolve(cwd,s.name)).replaceAll('\\','/') === destination)
         .flatMap(s=>s.assertionResults.map(a=>a.title));
       const seen = new Set(titles);
       tables.forEach(({promise,rows},i)=>{
