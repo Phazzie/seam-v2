@@ -18,6 +18,7 @@ import { hashFile } from '../lib/text.ts';
 import type { Ctx } from '../types.ts';
 import type { Kind } from './moves.ts';
 
+export const REVISION_REASON = 'plan/reopen-reason.txt';
 export const NEXT_PLAN = 'plan/plan.next.json';
 export const PENDING_PATH = '.seam/pending.json';
 /** No I, L, O, 0 or 1: nothing in it can be misread from a screen. */
@@ -86,8 +87,12 @@ export function fingerprintsFor(ctx: Ctx, kind: Kind): Record<string, string> {
       if (existsSync(path)) files[key] = hashFile(readFileSync(path));
     }
   }
-  const next = join(ctx.root, NEXT_PLAN);
-  if (kind === 'reopen' && existsSync(next)) files[NEXT_PLAN] = hashFile(readFileSync(next));
+  if (kind === 'reopen') {
+    for (const key of [NEXT_PLAN, REVISION_REASON]) {
+      const path = join(ctx.root, key);
+      if (existsSync(path)) files[key] = hashFile(readFileSync(path));
+    }
+  }
   return files;
 }
 

@@ -2,10 +2,7 @@ import { cutoverEvidence } from './cutover-evidence.ts';
 // What the owner is shown before approving, in plain words (stage 1: the phase, the counts and the fingerprinted files;
 // stage 2 adds the full freeze page). It is written when the request is made and kept in `.seam/pending.json`, so what
 // the owner reads in the window is exactly what was asked for. The code is not part of it: the window shows that apart.
-import { NEXT_PLAN } from './pending.ts';
-import { hash } from '../lib/text.ts';
-import { PLAN_PATH, parsePlan } from '../formats/plan.ts';
-import { reviewChanges } from '../pipeline/reopen.ts';
+import { reviewedPlans, revisionImpact } from './revision.ts';
 import type { Ctx } from '../types.ts';
 import { readText } from './pipeio.ts';
 import { showFreezePage } from './pipeplan.ts';
@@ -49,13 +46,11 @@ export function summaryOf(ctx: Ctx, kind: Kind, fingerprints: Record<string, str
   if (kind === 'cutover') lines.push(cutoverEvidence(ctx));
   if (kind === 'freeze' && ctx.plan !== null) lines.push(showFreezePage(ctx));
   if (kind === 'reopen') {
-    // Compare precisely the two snapshots this approval binds, even with a stale caller context.
-    const snapshot = (path: string) => {
-      const text = readText(ctx.root, path);
-      if (!text || hash(text) !== fingerprints[path]) throw new Error('Missing or changed ' + path);
-      return parsePlan(JSON.parse(text.replace(/^\uFEFF/, '')), path);
-    };
-    const changes = reviewChanges(snapshot(PLAN_PATH), snapshot(NEXT_PLAN));
+    const {before,after,changes,reason} = reviewedPlans(ctx,fingerprints);
+    lines.push('Reason: ' + reason);
+    const {affected} = revisionImpact(before,after);
+    lines.push('Declared files to recheck, including consumers: ' + JSON.stringify(affected));
+    lines.push('A separate restart needs new tests, reviews, service evidence and owner approval.');
     lines.push('Review promises and exports below. Check other plan changes separately. Approval records the request only.');
     lines.push(changes.length ? changes.join('\n') : 'No changes detected in promise text, location or exported signatures.');
   }

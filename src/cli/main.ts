@@ -1,3 +1,4 @@
+import { revisionReport } from './revision.ts';
 import { guided } from './guided.ts';
 import { draftReport } from './draft.ts';
 // The `seam` command's subcommands: init, request, report, install-shortcut, and the owner's window, approve, edit and repair.
@@ -25,7 +26,7 @@ const HELP = [
   '  survey              list entry points in a reference checkout before initialization (read-only)',
   '  preview             check a draft blueprint and print skeletons as JSON (read-only)',
   '  guided              scaffold <draftId>, baseline <draftId>, status <baselineId>, verify <baselineId> (separate offline workspace)',
-  '  report              where the project stands, in plain words (also: status)',
+  '  report              project status or --revision for an approved restart report',
   '  request <kind>      ask the owner to approve a step: features, freeze, flips, cutover, reopen, park or edit',
   '  init                start a seam project in this folder (--app-root <dir>, --legacy <dir>)',
   '  install-shortcut    put a "Seam Approve - <folder name>" shortcut for this project on the desktop',
@@ -77,7 +78,8 @@ export async function main(args: string[], env: NodeJS.ProcessEnv, cwd: string, 
         return 0;
       case 'report':
       case 'status':
-        out(renderReport(loadCtx(where()), new Date()));
+        if (rest.length === 1 && rest[0] === '--revision') out(JSON.stringify(revisionReport(loadCtx(where())), null, 2));
+        else out(renderReport(loadCtx(where()), new Date()));
         return 0;
       case 'request':
         out(requestApproval(loadCtx(where()), rest[0] ?? ''));
