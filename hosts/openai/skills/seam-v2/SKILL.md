@@ -27,3 +27,9 @@ Start with the owner's intended behavior. Identify the revision, application roo
 5. Report one row per promise with expected behavior, skeleton evidence, implementation path, test result and remaining work. Mark gaps as missing, changed, failing or unverified. Give a short priority order with a reproducible acceptance check for each fix.
 
 If only uploaded files or repository browsing are available, perform a read-only comparison and identify what still needs execution. A visible skill does not establish that the host runs hooks. Do not infer CI, live service success, agent identity or owner approval from source alone. For local setup and limits see `docs/OPENAI.md` in this plugin.
+
+When private Git history is available, use `guided history <baselineId> <baselineCommit>`
+after implementation to compare the two committed snapshots. Disclose replays,
+missing paths and preexisting paths. Keep test execution and independent review
+separate. For a guarded owner-approved revision, follow the separate empty-directory
+restart instructions in `../../docs/REBUILD.md`. Never transfer prior approvals.

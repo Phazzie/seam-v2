@@ -18,7 +18,7 @@ const script = (): string => join(s.app.pluginRoot, 'dist', 'seam.mjs');
 
 describe('rule 5: every command on the list runs, from either shell', () => {
   const ALLOWED = [
-    'seam report', 'seam status', 'seam request freeze', 'seam init', 'seam init --app-root seam-app', 'seam install-shortcut', 'seam help',
+    'seam report', 'seam status', 'seam tables', 'seam table-tests', 'seam request freeze', 'seam init', 'seam init --app-root seam-app', 'seam install-shortcut', 'seam help',
     'git status', 'git status --short', 'git log', 'git log --oneline -5', 'git diff', 'git diff HEAD~1', 'git diff -- src/pricing/total.ts',
     'git show', 'git show HEAD', 'git show HEAD:src/pricing/total.ts', 'git diff --no-textconv --no-ext-diff', 'git log --output-indicator-new=+', 'git log -- --output=x', 'git diff --exit-code',
     'git branch', 'git branch -a', 'git branch -r', 'git branch -vv', 'git branch --list', 'git branch --contains HEAD',
@@ -38,6 +38,8 @@ describe('rule 5: every command on the list runs, from either shell', () => {
 
   test('the plugin\'s own script, by its full path in either spelling', () => {
     expectRuns(s, `node "${script()}" report`);
+    expectRuns(s, `node "${script()}" tables`);
+    expectRuns(s, `node "${script()}" table-tests`);
     expectRuns(s, `node ${script().replace(/\\/g, '/')} status`);
     expectRuns(s, `node '${script().replace(/\\/g, '/')}' request freeze`, { tool: 'PowerShell' });
   });

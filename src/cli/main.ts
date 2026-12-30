@@ -1,3 +1,5 @@
+import { restart } from './restart.ts';
+import { surveyedSources } from './inventory.ts';
 import { discoverTables, tableTests } from './source-tables.ts';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -31,6 +33,8 @@ const HELP = [
   '  table-tests         emit selected replacement tests for private review',
   '  preview             check a draft blueprint and print skeletons as JSON (read-only)',
   '  guided              scaffold <draftId>, baseline <draftId>, status <baselineId>, verify <baselineId> (separate offline workspace)',
+  '  guided history      <baselineId> <baselineCommit> compare two committed snapshots',
+  '  restart             <originalProject> <candidateDigest> copy reviewed plan to this empty directory',
   '  report              project status or --revision for an approved restart report',
   '  request <kind>      ask the owner to approve a step: features, freeze, flips, cutover, reopen, park or edit',
   '  init                start a seam project in this folder (--app-root <dir>, --legacy <dir>)',
@@ -70,10 +74,15 @@ export async function main(args: string[], env: NodeJS.ProcessEnv, cwd: string, 
       case '--help':
         out(HELP);
         return 0;
-      case 'tables':
-        out(JSON.stringify(discoverTables(cwd),null,2));
+      case 'tables': {
+        if (rest.length) throw new Error('Use tables without arguments.');
+        const ctx = existsSync(resolve(cwd,'.seam')) ? loadCtx(where()) : null;
+        const base = ctx?.legacyRoot ? resolve(ctx.root,ctx.legacyRoot) : cwd;
+        out(JSON.stringify(discoverTables(base,surveyedSources(base,ctx?.legacyRoot ? ctx.appRoot : null)),null,2));
         return 0;
+      }
       case 'table-tests': {
+        if (rest.length) throw new Error('Use table-tests without arguments.');
         if (existsSync(resolve(cwd,'.seam'))) out(tableTests(loadCtx(where())).trimEnd());
         else {
           const {plan} = previewInputs(cwd);
@@ -86,6 +95,12 @@ export async function main(args: string[], env: NodeJS.ProcessEnv, cwd: string, 
         if (rest.length) throw new Error('Run this command from the source or draft folder without extra arguments.');
         out(JSON.stringify(draftReport(cwd, sub.toLowerCase()), null, 2));
         return 0;
+      case 'restart': {
+        if (rest.length !== 2) throw new Error('Use restart <originalProject> <candidateDigest> in a separate empty folder.');
+        const source = whereAmI(resolve(cwd,rest[0]),cli,pluginRoot);
+        out(JSON.stringify(restart(loadCtx(source),cwd,rest[1]),null,2));
+        return 0;
+      }
       case 'guided':
         out(JSON.stringify(guided(cwd, rest), null, 2));
         return 0;
