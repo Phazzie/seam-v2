@@ -64,3 +64,9 @@ Verification checks for changed inputs, incomplete bodies, unexpected script fil
 ## 5. Decide what the result proves
 
 A pass establishes only the tested behavior under the recorded inputs. Run the full app type check, production build and actual user journeys separately. Check reloads, interruptions, error recovery, accessibility and the original voice. Review each external service with its own evidence. The `real/` suites are excluded. This workflow cannot approve a release, attribute independent agents, inherit desktop hooks, prove a live integration or authorize cutover. A project requiring those guarantees must use the guarded workflow from the start.
+
+## Resume a paused rebuild
+
+Run `guided status <baselineId>` with the ID saved outside the project. This reads the current workspace without executing project tests or writing project files. It checks the same baseline as verification. If the ID mismatches, compare the plan, source and test inputs with the preserved copy. Keep the original record. Use a separate new draft for agreed revisions.
+
+The unfinished list contains files still identical to the generated skeletons. An edit as small as a comment can make a file show as changed. The requirements table links each buildable promise to its planned file and the surveyed sources. Only a fresh `guided verify` run supplies passing offline case counts. A count is evidence of execution. Read the assertions to judge how much of the promise they cover. A browser journey, independent review and live service evidence remain separate. Neither command can reconstruct the order in which a workspace was edited.

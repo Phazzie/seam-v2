@@ -24,7 +24,7 @@ const HELP = [
   'seam <command>',
   '  survey              list entry points in a reference checkout before initialization (read-only)',
   '  preview             check a draft blueprint and print skeletons as JSON (read-only)',
-  '  guided              scaffold <draftId>, baseline <draftId>, verify <baselineId> (separate offline workspace)',
+  '  guided              scaffold <draftId>, baseline <draftId>, status <baselineId>, verify <baselineId> (separate offline workspace)',
   '  report              where the project stands, in plain words (also: status)',
   '  request <kind>      ask the owner to approve a step: features, freeze, flips, cutover, reopen, park or edit',
   '  init                start a seam project in this folder (--app-root <dir>, --legacy <dir>)',
