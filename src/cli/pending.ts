@@ -18,6 +18,7 @@ import { hashFile } from '../lib/text.ts';
 import type { Ctx } from '../types.ts';
 import type { Kind } from './moves.ts';
 
+export const NEXT_PLAN = 'plan/plan.next.json';
 export const PENDING_PATH = '.seam/pending.json';
 /** No I, L, O, 0 or 1: nothing in it can be misread from a screen. */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -77,7 +78,11 @@ export function fingerprintsOf(root: string, plan: Plan | null): Record<string, 
  * after it is asked for (R77: the window lists what differs when it opens, and approving takes exactly that), so it can never go stale.
  */
 export function fingerprintsFor(ctx: Ctx, kind: Kind): Record<string, string> {
-  return kind === 'edit' ? {} : fingerprintsOf(ctx.root, ctx.plan);
+  if (kind === 'edit') return {};
+  const files = fingerprintsOf(ctx.root, ctx.plan);
+  const next = join(ctx.root, NEXT_PLAN);
+  if (kind === 'reopen' && existsSync(next)) files[NEXT_PLAN] = hashFile(readFileSync(next));
+  return files;
 }
 
 /** Do two sets of fingerprints name the same files with the same hashes? */

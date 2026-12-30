@@ -1,10 +1,12 @@
 // What the owner is shown before approving, in plain words (stage 1: the phase, the counts and the fingerprinted files;
 // stage 2 adds the full freeze page). It is written when the request is made and kept in `.seam/pending.json`, so what
 // the owner reads in the window is exactly what was asked for. The code is not part of it: the window shows that apart.
-import { parsePlan } from '../formats/plan.ts';
-import { weakened } from '../pipeline/reopen.ts';
+import { NEXT_PLAN } from './pending.ts';
+import { hash } from '../lib/text.ts';
+import { PLAN_PATH, parsePlan } from '../formats/plan.ts';
+import { reviewChanges } from '../pipeline/reopen.ts';
 import type { Ctx } from '../types.ts';
-import { readJson, readText } from './pipeio.ts';
+import { readText } from './pipeio.ts';
 import { showFreezePage } from './pipeplan.ts';
 import { KIND_WORDS } from './moves.ts';
 import type { Kind } from './moves.ts';
@@ -44,12 +46,16 @@ export function summaryOf(ctx: Ctx, kind: Kind, fingerprints: Record<string, str
   }
   if (kind === 'edit') return [...lines, ...EDIT_NOTE].join('\n');
   if (kind === 'freeze' && ctx.plan !== null) lines.push(showFreezePage(ctx));
-  if (kind === 'reopen' && ctx.plan !== null) {
-    const raw = readJson(ctx.root, 'plan/plan.next.json');
-    if (raw !== null) {
-      const lost = weakened(ctx.plan, parsePlan(raw, 'plan/plan.next.json'));
-      lines.push(lost.length === 0 ? 'Nothing in the plan gets weaker.' : `This would weaken the plan:\n${lost.map((line) => `  ${line}`).join('\n')}`);
-    }
+  if (kind === 'reopen') {
+    // Compare precisely the two snapshots this approval binds, even with a stale caller context.
+    const snapshot = (path: string) => {
+      const text = readText(ctx.root, path);
+      if (!text || hash(text) !== fingerprints[path]) throw new Error('Missing or changed ' + path);
+      return parsePlan(JSON.parse(text.replace(/^\uFEFF/, '')), path);
+    };
+    const changes = reviewChanges(snapshot(PLAN_PATH), snapshot(NEXT_PLAN));
+    lines.push('Review promises and exports below. Check other plan changes separately. Approval records the request only.');
+    lines.push(changes.length ? changes.join('\n') : 'No changes detected in promise text, location or exported signatures.');
   }
   if (kind === 'park') lines.push(ctx.state.parked.length === 0 ? 'No files are parked.' : `Parked files: ${ctx.state.parked.join(', ')}.`);
   const named = Object.keys(fingerprints);

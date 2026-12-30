@@ -72,6 +72,7 @@ describe('approveCore', () => {
   test('reopen is recorded in the build phase, and neither moves the phase nor clears a halt', async () => {
     const app = await appIn('build');
     updateState(app.root, app.dataDir, (s) => ({ ...s, halted: 'because' }));
+    app.writeRaw('plan/plan.next.json', JSON.stringify(ctxOf(app).plan));
     const code = requested(app, 'reopen');
     expect(approveCore({ typed: code }, ctxOf(app))).toMatchObject({ ok: true, kind: 'reopen', phase: 'build' });
     expect(stateOf(app)).toMatchObject({ phase: 'build', halted: 'because', approvals: [{ kind: 'reopen' }] });

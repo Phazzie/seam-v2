@@ -55,3 +55,9 @@ With `seam init --legacy old --app-root seam-app`, keep the old source in `old/`
 For SvelteKit, give each page, layout, error component, loader, server handler and request hook its own full path relative to the legacy root. For example, list `src/routes/meeting/[id]/+page.svelte`, `src/routes/meeting/[id]/+page.server.ts` and `src/routes/meeting/[id]/share/+server.ts` separately. Include `src/hooks.server.ts` if it controls access to the room. Generated `.svelte-kit` files are excluded.
 
 This check identifies common Next.js and SvelteKit entry points by filename. Custom route directories, custom file extensions and indirect behavior need manual review. Other frameworks, runtime registrations and background jobs still need a manual inventory. A file list alone cannot establish behavioral parity. Compare old and new outputs and run the rebuilt app before switching users over.
+
+## Reviewing a proposed revision
+
+Keep the active plan in `plan/plan.json` and provide a separate candidate at `plan/plan.next.json`. Run `seam request reopen`. The owner sees changes to promise text, locations and exported signatures, including rewrites under the same identifier. Review other fields separately, including step order, service definitions and configuration. An unchanged comparison says nothing about semantic equivalence. Both plans are fingerprinted. If either changes, request a fresh review. Older pending reopen requests without a candidate fingerprint must be replaced.
+
+Approval records the review only. It leaves the active plan, phase, halt and existing lock intact.
