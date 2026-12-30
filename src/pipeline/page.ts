@@ -45,6 +45,9 @@ export function freezePage(facts: FreezeFacts): string {
     };
     if (plan.behaviorReview) {
       lines.push('Proposed behavior checks (execution still required)');
+      for (const row of plan.behaviorReview.tables ?? []) {
+        lines.push(`  ${row.promise} checks ${row.source} / ${row.table} column ${row.column} with ${row.handler} (${row.expect})`);
+      }
       for (const item of plan.behaviorReview.items) {
         lines.push(`  ${item.promise} from ${item.source}: ${item.action} → ${item.outcome}. Failure: ${item.failure}. Test: ${item.test}`);
       }

@@ -17,6 +17,11 @@ export function behaviorReview(plan: Plan, sources: string[], coverage: Coverage
   if (review && !coverage) problems.push('Behavior review requires a surveyed reference.');
   if (review && coverage) {
     const links = new Map(coverage.links.map(link => [link.id, link]));
+    for (const row of review.tables ?? []) {
+      if (!links.get(row.promise)?.sources.includes(row.source)) {
+        problems.push('Missing source table inventory link for ' + row.promise);
+      }
+    }
     for (const item of review.items) {
       const link = links.get(item.promise);
       if (!link) problems.push('Unknown behavior promise ' + item.promise);

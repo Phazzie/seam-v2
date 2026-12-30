@@ -1,3 +1,4 @@
+import { requireTableTests, TABLE_PATH } from './source-tables.ts';
 // Run local Vitest in a disposable copy. No npx downloads, shell interpolation or live source rewrites.
 // This isolates worktree changes, not hostile code. Only use trusted projects and dependencies.
 import { spawnSync } from 'node:child_process';
@@ -84,6 +85,7 @@ function placePlanPathForModules(ctx: VerificationProject, dir: string): string 
 }
 
 export function runPromises(ctx: VerificationProject, ids: string[], replace?: { path: string; text: string }, all = false): MeasuredPromise[] {
+  const tables = requireTableTests(ctx);
   if (!ids.length) throw new Error('No promises were selected.');
   const files = testFiles(ctx);
   if (!files.length) throw new Error('No mock test files were found.');
@@ -91,6 +93,17 @@ export function runPromises(ctx: VerificationProject, ids: string[], replace?: {
   if (!all) args.push('--testNamePattern=(?:^|\\s)(?:' + ids.join('|') + ')(?:\\s|$)');
   return execute(ctx, files, args, replace, undefined, (data, cwd, status) => {
     const measured = results(data, ids, files, cwd, all);
+    if (tables.length) {
+      const titles = data.testResults.filter(s=>relative(cwd,resolve(cwd,s.name)).replaceAll('\\','/') === TABLE_PATH)
+        .flatMap(s=>s.assertionResults.map(a=>a.title));
+      const seen = new Set(titles);
+      tables.forEach(({promise,rows},i)=>{
+        if (!ids.includes(promise)) return;
+        for (let j=1;j<=rows;j++) {
+          if (!seen.has(promise+' table '+(i+1)+' row '+j)) throw new Error('Missing executed table row for '+promise);
+        }
+      });
+    }
     const passed = measured.every(result => result.passed);
     if (status !== (passed ? 0 : 1) || data.success !== passed) throw new Error('Vitest had a suite or runner failure outside the selected promises.');
     if (all && data.testResults.some(s => s.assertionResults.some(a => a.status !== 'passed'))) throw new Error('A project test failed or was skipped.');

@@ -1,3 +1,4 @@
+import { discoverTables, tableChecks } from './source-tables.ts';
 // Portable, read-only planning. No initialization, project imports, network or approval records.
 import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
@@ -87,7 +88,12 @@ export function previewInputs(root: string) {
   const coverage = plan.legacyRoot === null ? null : sourceCoverage(plan, sources, features, inventory, trace);
   const review = behaviorReview(plan, sources, coverage);
   if (review.problems.length) throw new Error(review.problems.join('\n'));
+  const tableRows = tableChecks({root,appRoot:join(root,plan.appRoot),plan});
+  const tableCandidates = plan.legacyRoot ? discoverTables(join(root,plan.legacyRoot),sources)
+    .filter(t=>!tableRows.some(r=>r.table===t.table && r.source===t.source)) : [];
   const draft = {
+    ...(tableCandidates.length ? { tableCandidates } : {}),
+    ...(tableRows.length ? { tableChecks: tableRows } : {}),
     evidence, draftId: hash(JSON.stringify({ plan, inventory, features, trace })),
     buildOrder: plan.buildOrder,
     services: plan.seams.map(s => ({ seam: s.id, declared: s.services.map(service => service.name) })),

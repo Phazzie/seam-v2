@@ -56,11 +56,11 @@ export function guided(cwd: string, args: string[]) {
   const root = guidedRoot(cwd);
   const project = inputs(root);
   const { draft, plan, files } = project;
-  const { draftId, services, buildOrder, sourceCoverage, behaviorReview } = draft;
+  const { draftId, services, buildOrder, sourceCoverage, behaviorReview, tableChecks } = draft;
   if (action !== 'verify' && action !== 'status' && draftId !== expected) throw new Error('Draft changed. Review a fresh preview first.');
   if (action === 'scaffold') {
     createGuided(root, files);
-    return { ...evidence, draftId, buildOrder, created: files.map(f => f.key),
+    return { ...evidence, draftId, tableChecks, buildOrder, created: files.map(f => f.key),
       next: 'Write tests and contracts before implementation. Run guided baseline with this draft ID.' };
   }
   const before = snapshot(root, project);
@@ -70,13 +70,13 @@ export function guided(cwd: string, args: string[]) {
     const issues = [...contractIssues(root, appRoot), ...coverageProblems({ root, appRoot, plan })];
     if (issues.length) throw new Error(issues.join('\n'));
     const testTypesChecked = checkTypes(root, plan, 'baseline');
-    return { ...evidence, draftId, baselineId: before.baselineId, testTypesChecked, buildOrder, services, sourceCoverage, behaviorReview,
+    return { ...evidence, draftId, tableChecks, baselineId: before.baselineId, testTypesChecked, buildOrder, services, sourceCoverage, behaviorReview,
       next: 'Save this baseline ID outside the project. Implement the planned bodies, then run guided verify with that ID.' };
   }
   if (before.baselineId !== expected) throw new Error('Baseline mismatch. Check the reference, plan, tests, contracts, fixtures and configuration.');
   if (action === 'status') {
     const requirements = guidedProgress(plan, files, before.unfinished, sourceCoverage);
-    return { ...evidence, draftId, ...before, requirements, services, behaviorReview,
+    return { ...evidence, draftId, tableChecks, ...before, requirements, services, behaviorReview,
       next: before.unfinished.length ? 'Continue in build order. Changed files still need verification.'
         : 'Run guided verify with the original baseline ID. Changed files can still be incomplete.' };
   }
@@ -87,7 +87,7 @@ export function guided(cwd: string, args: string[]) {
   if (after.baselineId !== before.baselineId || after.revision !== before.revision) {
     throw new Error('Inputs changed during verification. Discard these results.');
   }
-  return { ...evidence, draftId, baselineId: expected, revision: before.revision, services, passed, comparison, sourceCoverage, behaviorReview,
+  return { ...evidence, draftId, tableChecks, baselineId: expected, revision: before.revision, services, passed, comparison, sourceCoverage, behaviorReview,
     requirements: guidedProgress(plan, files, before.unfinished, sourceCoverage, comparison),
     testTypesChecked,
     typeChecked: files.map(f => f.key).filter(path => /\.(?:[cm]?ts|tsx)$/i.test(path)),
