@@ -1,3 +1,4 @@
+import { guidedProgress } from './guided-progress.ts';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { hash, hashFile, normalize } from '../lib/text.ts';
@@ -45,18 +46,18 @@ function snapshot(root: string, { plan, files, draft }: ReturnType<typeof inputs
   };
 }
 
-const usage = 'Use guided scaffold <draftId>, guided baseline <draftId> or guided verify <baselineId>.';
+const usage = 'Use guided scaffold <draftId>, guided baseline <draftId>, guided status <baselineId> or guided verify <baselineId>.';
 
 export function guided(cwd: string, args: string[]) {
   const [action, expected] = args;
-  if (args.length !== 2 || !['scaffold', 'baseline', 'verify'].includes(action) || !/^[a-f0-9]{64}$/.test(expected)) {
+  if (args.length !== 2 || !['scaffold', 'baseline', 'status', 'verify'].includes(action) || !/^[a-f0-9]{64}$/.test(expected)) {
     throw new Error(usage);
   }
   const root = guidedRoot(cwd);
   const project = inputs(root);
   const { draft, plan, files } = project;
   const { draftId, services, buildOrder, sourceCoverage, behaviorReview } = draft;
-  if (action !== 'verify' && draftId !== expected) throw new Error('Draft changed. Review a fresh preview first.');
+  if (action !== 'verify' && action !== 'status' && draftId !== expected) throw new Error('Draft changed. Review a fresh preview first.');
   if (action === 'scaffold') {
     createGuided(root, files);
     return { ...evidence, draftId, buildOrder, created: files.map(f => f.key),
@@ -73,6 +74,12 @@ export function guided(cwd: string, args: string[]) {
       next: 'Save this baseline ID outside the project. Implement the planned bodies, then run guided verify with that ID.' };
   }
   if (before.baselineId !== expected) throw new Error('Baseline mismatch. Check the reference, plan, tests, contracts, fixtures and configuration.');
+  if (action === 'status') {
+    const requirements = guidedProgress(plan, files, before.unfinished, sourceCoverage);
+    return { ...evidence, draftId, ...before, requirements, services, behaviorReview,
+      next: before.unfinished.length ? 'Continue in build order. Changed files still need verification.'
+        : 'Run guided verify with the original baseline ID. Changed files can still be incomplete.' };
+  }
   if (before.unfinished.length) throw new Error('Unfinished skeletons: ' + before.unfinished.join(', '));
   const testTypesChecked = checkTypes(root, plan);
   const { passed, comparison } = checkGuided(root, plan);
@@ -81,6 +88,7 @@ export function guided(cwd: string, args: string[]) {
     throw new Error('Inputs changed during verification. Discard these results.');
   }
   return { ...evidence, draftId, baselineId: expected, revision: before.revision, services, passed, comparison, sourceCoverage, behaviorReview,
+    requirements: guidedProgress(plan, files, before.unfinished, sourceCoverage, comparison),
     testTypesChecked,
     typeChecked: files.map(f => f.key).filter(path => /\.(?:[cm]?ts|tsx)$/i.test(path)),
     controls: 'Per-file throwing and empty implementations rejected by offline tests.',

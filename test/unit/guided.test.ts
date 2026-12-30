@@ -92,9 +92,21 @@ test('bundled CLI carries a fresh rebuild through offline proof and reports the 
   write('tests/add.test.ts', tests);
   const { baselineId } = cli('guided', 'baseline', id);
   const verify = () => run('verify', baselineId);
+  const status = () => run('status', baselineId);
+  expect(status()).toMatchObject({ unfinished: [key], readyForCutover: false, requirements: [
+    { id: 'P-pricing-1', sources: ['src/App.tsx'], implementation: 'skeleton', offline: 'unverified' },
+    { id: 'P-pricing-2', sources: [], implementation: 'skeleton', offline: 'unverified' },
+  ] });
   expect(verify).toThrow(/Unfinished/);
   write(key, skeleton.replace(SKELETON_THROW, 'return a + b;'));
+  const resumed = cli('guided', 'status', baselineId);
+  expect(resumed.unfinished).toEqual([]);
+  expect(resumed.requirements[0]).toMatchObject({ implementation: 'changed', offline: 'unverified' });
+  expect(resumed.passed).toBeUndefined();
   const report = cli('guided', 'verify', baselineId);
+  expect(report.revision).toBe(resumed.revision);
+  expect(report.requirements[0]).toMatchObject({ id: 'P-pricing-1', path: key, cases: 1,
+    offline: 'passed', review: 'unverified', live: 'unverified', decision: 'absent' });
   expect(report).toMatchObject({ baselineId, draftId: id, guarded: false, ownerApproval: false,
     independentReview: false, typeChecked: [key], liveServicesVerified: false, readyForCutover: false, passed: ['P-pricing-1', 'P-pricing-2'] });
   expect(report.testTypesChecked).toEqual(['tests/add.test.ts']);
@@ -110,9 +122,11 @@ test('bundled CLI carries a fresh rebuild through offline proof and reports the 
   expect(existsSync(join(root, '.seam'))).toBe(false);
   write('tests/add.test.ts', tests.replace('toBe(5)', 'toBeDefined()'));
   expect(verify).toThrow(/Baseline mismatch/);
+  expect(status).toThrow(/Baseline mismatch/);
   write('tests/add.test.ts', tests);
   write('legacy/src/App.tsx', 'export const total = () => 0');
   expect(verify).toThrow(/Baseline mismatch/);
+  expect(status).toThrow(/Baseline mismatch/);
 }, 90000);
 
 test('a JavaScript module cannot bypass contract rules in an app-relative contracts directory', () => {
