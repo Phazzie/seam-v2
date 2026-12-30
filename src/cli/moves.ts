@@ -26,6 +26,9 @@ const stay = (phase: Phase): Move => ({ ok: true, next: phase });
 
 /** Where an approval of `kind` takes a project that is in `phase`, or why it cannot be approved there. */
 export function moveFor(kind: Kind, phase: Phase): Move {
+  if (kind === 'reopen' && !['tests', 'build', 'flip'].includes(phase)) {
+    return { ok: false, why: 'Reopen is available during tests, build and flip only. Current phase is ' + phase + '.' };
+  }
   if (kind === 'features') {
     if (phase === 'setup' || phase === 'survey') return { ok: true, next: 'plan1' };
     return { ok: false, why: `the features can only be approved in the setup or survey phase (this project is in the ${phase} phase)` };

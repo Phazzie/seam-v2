@@ -67,3 +67,11 @@ Approval records the review only. It leaves the active plan, phase, halt and exi
 Guarded rebuilds require a [frozen recovery plan and rollback test](templates/CUTOVER.md). Prepare both before requesting freeze. During flip, `seam cutover` reruns the offline suite in a disposable copy and requires an executed promise in the rollback suite. A new rehearsal clears the old result. Test failure, changed build inputs or superseded live and review records require fresh evidence. If an earlier freeze lacks these inputs, preserve the current release and prepare a separate copy for owner review. Guided verification does not confer guarded approval.
 
 Each planned seam must appear exactly once in CUTOVER.md. Further owner checks are welcome. Editing that checklist or changing the run record after requesting approval invalidates the pending request. Approval is a workflow decision. The operator remains responsible for actual deployments and recovery.
+
+## Restart after an owner-reviewed change
+
+Request reopening only during tests, build or flip. Place the candidate in `plan/plan.next.json`. Optionally describe the reason in `plan/reopen-reason.txt` on one line up to 500 characters. Keep the note private and free of secrets. Review the old and proposed plans, including the full service configuration, before approving. An approved change does not rewrite the running project.
+
+After approval, use `seam report --revision` to generate a JSON record with the two plan fingerprints, decision ID, timestamp, reason, changed promise IDs, files affected through declared dependencies and a Markdown drift log. Save the driftLog field as plan/DRIFT-LOG.md in the new project if useful. Seam ignores that editable copy for authorization. The report identifies an owner decision recorded by the workflow. It cannot authenticate the identity of an independent reviewer.
+
+Retry interrupted exports from the unchanged project. If any reviewed input changed, obtain a fresh decision. Declared dependencies can miss runtime connections. Transfer no grades, service evidence, locks or approvals. Keep the original intact and use the candidate in a separate project with new scope review, tests, freeze and release checks. Completed cutovers cannot be reopened.
