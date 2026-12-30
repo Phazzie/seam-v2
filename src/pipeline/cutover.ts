@@ -37,3 +37,9 @@ export function liftedLock(lock: Lock, appRoot: string): Lock {
   }
   return { version: 1, files };
 }
+
+/** Extra owner tasks are welcome. They cannot replace a planned seam or count it twice. */
+export function missingSeams(markdown: string, ids: readonly string[]): string[] {
+  const found = markdown.split(/\r?\n/).map(line => ITEM.exec(line.trim())?.[2].trim());
+  return ids.filter(id => found.filter(value => value === id).length !== 1);
+}

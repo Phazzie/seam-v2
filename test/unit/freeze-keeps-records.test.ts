@@ -25,6 +25,23 @@ async function waitingFreeze(): Promise<{ app: App; code: string }> {
   app.writeRaw('plan/inventory.md', '- page.html displays a greeting P-greeting-1');
   app.writeRaw('.claude/settings.json', '{"a":1}\n');
   app.writeRaw('.seam/env.json', JSON.stringify({ dataDir: app.dataDir, legacyRoot: 'old' }));
+  const plan = ctxOf(app).plan!;
+  plan.config.push('plan/cutover.json');
+  app.writeRaw('plan/plan.json', JSON.stringify(plan));
+  app.writeRaw('plan/cutover.json', JSON.stringify({
+    owner: 'Site editor', schema: 'Static HTML', accounts: 'No accounts on this page',
+    backup: 'Retain previous markup', migration: 'Switch greeting route', rollback: 'Restore previous markup',
+    newWrites: 'Read-only page with no writes',
+  }));
+  app.writeRaw('tests/cutover/rollback.test.ts', `import { expect, test } from 'vitest';
+    import { Greeting } from '../../src/greeting/Greeting';
+    test('P-greeting-1 restore the old greeting route', () => {
+      const original = () => '<p>old</p>';
+      let route = () => Greeting({ name: 'Alex' });
+      expect(route()).toBeTruthy();
+      const restored = original;
+      expect(restored()).toBe('<p>old</p>');
+    });`);
   snapshotProtected(ctxOf(app));
   return { app, code: requested(app, 'freeze') };
 }

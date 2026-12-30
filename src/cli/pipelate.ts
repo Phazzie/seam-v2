@@ -1,3 +1,4 @@
+import { cutoverEvidence, rehearse } from './cutover-evidence.ts';
 // The later commands: probe, mocks, flips, the design pass, cutover, the pull-request check, and
 // the git steps the main AI is not allowed to run itself.
 import { spawnSync } from 'node:child_process';
@@ -13,7 +14,7 @@ import { requireCompleted } from './proof.ts';
 import { runPromises } from './verify.ts';
 import { ciProblems } from '../pipeline/ci.ts';
 import { placePlanPath } from '../pipeline/place.ts';
-import { checklist, tick, unticked } from '../pipeline/cutover.ts';
+import { checklist, tick, unticked, missingSeams } from '../pipeline/cutover.ts';
 import { commitArgv } from '../pipeline/git.ts';
 import { buildable, plannedFiles } from '../pipeline/planfiles.ts';
 import { styleProblems } from '../pipeline/style.ts';
@@ -64,13 +65,14 @@ export function writeCutover(ctx: Ctx): string {
   const ids = plan.seams.map((seam) => seam.id);
   requireCompleted(ctx);
   requireLive(ctx);
+  rehearse(ctx);
   const done = new Set(ids.filter((id) => {
     const files = plannedFiles(plan).filter((item) => item.seam.id === id && item.file.kind !== 'config').map((item) => item.file.path);
     return files.every((path) => ctx.state.done.includes(path));
   }));
   const text = tick(readText(ctx.root, 'CUTOVER.md') ?? checklist(ids), done);
   withLock(ctx.root, () => save(ctx, 'CUTOVER.md', text));
-  const left = unticked(text);
+  const left = [...unticked(text), ...missingSeams(text, ids)];
   return left.length === 0 ? 'Every cutover item is ticked. The owner can be asked: seam request cutover.' : `Still unticked: ${left.join(', ')}.`;
 }
 
@@ -123,7 +125,11 @@ export function commitPaths(ctx: Ctx, args: readonly string[]): string {
 /** Write a pull-request page. It is not sent anywhere. */
 export function writePr(ctx: Ctx): string {
   const seams = ctx.plan?.seams.map((seam) => seam.id).join(', ') || 'none';
-  const body = `# Pull request\n\nSeams: ${seams}\nDone: ${ctx.state.done.join(', ') || 'nothing yet'}\n`;
+  const release = (() => {
+    try { return cutoverEvidence(ctx); }
+    catch (error) { return 'Release evidence incomplete. ' + (error instanceof Error ? error.message : 'Check cutover.'); }
+  })();
+  const body = `# Pull request\n\nSeams: ${seams}\nDone: ${ctx.state.done.join(', ') || 'nothing yet'}\nParked: ${ctx.state.parked.join(', ') || 'none'}\n\n## Release review\n\n${release}\n`;
   withLock(ctx.root, () => save(ctx, '.seam/pr.md', body));
   return 'Wrote .seam/pr.md. It was not sent anywhere.';
 }

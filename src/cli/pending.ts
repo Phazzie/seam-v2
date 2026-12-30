@@ -80,6 +80,12 @@ export function fingerprintsOf(root: string, plan: Plan | null): Record<string, 
 export function fingerprintsFor(ctx: Ctx, kind: Kind): Record<string, string> {
   if (kind === 'edit') return {};
   const files = fingerprintsOf(ctx.root, ctx.plan);
+  if (kind === 'cutover') {
+    for (const key of ['CUTOVER.md', '.seam/run.json']) {
+      const path = join(ctx.root, key);
+      if (existsSync(path)) files[key] = hashFile(readFileSync(path));
+    }
+  }
   const next = join(ctx.root, NEXT_PLAN);
   if (kind === 'reopen' && existsSync(next)) files[NEXT_PLAN] = hashFile(readFileSync(next));
   return files;
