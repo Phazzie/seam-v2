@@ -86,6 +86,11 @@ export const SeamPlanSchema = z.strictObject({
 export type SeamPlan = z.infer<typeof SeamPlanSchema>;
 
 const ReviewSchema = z.strictObject({
+  tables: z.array(z.strictObject({
+    promise: z.string().regex(PROMISE_ID_PATTERN), source: headerText, table: headerText,
+    column: z.number().int().nonnegative(), handler: z.string().regex(/^[A-Za-z_$][\w$]*$/),
+    expect: z.enum(['true', 'false', 'nonempty-array']),
+  })).min(1).optional(),
   version: z.literal(1),
   items: z.array(z.strictObject({
     promise: z.string().regex(PROMISE_ID_PATTERN), source: headerText,

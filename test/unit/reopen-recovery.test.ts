@@ -1,3 +1,7 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { restart } from '../../src/cli/restart.ts';
+import { scratchDir } from '../helpers/scratch.ts';
 import { expect, test } from 'vitest';
 import { approveCore } from '../../src/cli/approve.ts';
 import { appIn, requested } from '../helpers/approving.ts';
@@ -30,6 +34,14 @@ test('only current owner approval permits a restart report, and exporting it is 
   expect(result.changedPromises).toContain('P-pricing-1');
   expect(result.driftLog).toContain('reopen-1');
   expect(result.driftLog).toContain('Retain private drafts');
+  const dest = scratchDir('revised-');
+  expect(()=>restart(ctxOf(app),dest,'wrong')).toThrow(/digest/);
+  expect(readdirSync(dest)).toEqual([]);
+  expect(restart(ctxOf(app),dest,result.to)).toMatchObject({transferredProofs:[],initialized:false});
+  expect(readdirSync(dest)).toEqual(['plan']);
+  expect(JSON.parse(readFileSync(join(dest,'plan/plan.json'),'utf8'))).toEqual(plan);
+  expect(readFileSync(join(dest,'plan/DRIFT-LOG.md'),'utf8')).toContain(result.to);
+  expect(()=>restart(ctxOf(app),dest,result.to)).toThrow(/empty/);
   expect(result.applied).toBe(false);
   expect(result.transferredProofs).toEqual([]);
   expect((await app.cli(args)).stdout).toBe(first.stdout);

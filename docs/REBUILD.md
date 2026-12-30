@@ -80,3 +80,41 @@ For a rebuild, opt in by adding this property inside plan/plan.json. Supply at l
 Preview lists recognizable test files under unreviewedTests even without this section. In strict mode name each such file in an item or explain it once in exclusions, for example {"source":"tests/demo.ts","reason":"Only launches the obsolete demo"}. A file can contain many cases. Review each case yourself and add more items as needed. File names can miss custom test conventions or flag helpers. A decision records intent. It cannot demonstrate execution or parity.
 
 Use [contract examples](templates/CONTRACT.md), [visible failure states](templates/UI-FAILURE-STATES.md) and [migration checks](templates/MIGRATION.md) when drafting. Keep sensitive details out of plans and freeze pages.
+
+## Check every row of a source table
+
+Run `seam tables` in the reference checkout. Preview also lists candidate tables. The parser recognizes top-level JS and TS const arrays with literal string inputs, including tuple columns. It never runs the reference. Computed data, object registries and nested definitions still need manual review. A candidate is a suggestion. Inspect the original behavior before choosing an expectation.
+
+To require row tests, add this property inside behaviorReview, alongside the normal items and exclusions. Link the exact source to the promise in the inventory. Use a named export of the file that owns the promise.
+
+```text
+"tables": [{"source":"src/rules.ts","table":"RULES","column":0,
+            "promise":"P-scan-1","handler":"scan","expect":"nonempty-array"}]
+```
+
+Columns start at zero. The handler accepts one string and returns a value or a promise. Supported expectations are true, false and nonempty-array, all written as JSON strings. Choose a table where every row should satisfy the same check.
+
+After scaffolding, run `seam table-tests` in the project root. Inspect the output privately and save it as UTF-8 in `tests/seam-tables.test.ts`. When the original app occupies the repository root (`--legacy .`), put that path under the replacement directory instead, for example `seam-app/tests/seam-tables.test.ts`. This output contains the selected inputs. Use only data suitable for the replacement test suite. Keep other assertions in separate files. Run the tests against the skeletons before implementing anything. Generated cases join the ordinary baseline, freeze and runtime checks. Regenerate before freeze if a selected input changes. After freeze, use a separate reviewed revision. A nonempty result alone cannot verify details like offsets or explanations. Add negative cases and exact checks manually.
+
+### Comparing committed work
+
+For a private guided rebuild, keep the original baseline ID outside the workspace.
+If policy allows local Git storage of the reference and test inputs, commit the
+unchanged scaffolding with those inputs before implementation. Save that commit ID.
+After committing the implementation, run
+`seam guided history <baselineId> <fullBaselineCommit>` at the repository root.
+Do not publish private inputs to satisfy this optional check.
+
+Review missing or changed paths at both commits and any preexisting replacement paths.
+Even matching snapshots cannot prove when work was written, who reviewed it, or
+whether tests ran. Run guided verify separately. A replay must be labeled as such.
+
+### Restarting an approved revision
+
+After a guarded reopen approval, review `seam report --revision`. From a separate
+empty directory run `seam restart <originalProject> <to>` with the report's candidate
+digest. This copies the approved replacement plan, drift log and available reviewed
+scope documents. It leaves the original project untouched. If interrupted, inspect
+the partial folder and retry in another empty directory. Restore the reference
+separately, check the scope and begin a fresh workflow. No implementation, locks,
+tests, reviews or service results transfer.

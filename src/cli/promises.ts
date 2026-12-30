@@ -1,3 +1,4 @@
+import { requireTableTests } from './source-tables.ts';
 // Bind each promise to a named Vitest test, then inspect the reporter's data for that exact title.
 import { relative } from 'node:path';
 import { buildable } from '../pipeline/planfiles.ts';
@@ -17,6 +18,8 @@ export function testFiles(ctx: VerificationProject): string[] {
 export function coverageProblems(ctx: VerificationProject): string[] {
   if (!ctx.plan) return ['Missing plan.'];
   const problems: string[] = [];
+  try { requireTableTests(ctx); }
+  catch (error) { problems.push(error instanceof Error ? error.message : 'Invalid source table tests.'); }
   const ids = new Set<string>();
   for (const { file } of buildable(ctx.plan)) {
     if (!file.promises.length) problems.push(file.path + ' needs at least one promise.');

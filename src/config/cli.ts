@@ -38,3 +38,9 @@ export function readCliEnv(env: NodeJS.ProcessEnv): CliEnv {
 export function desktopOverride(): string | null {
   return text(process.env.SEAM_DESKTOP_DIR);
 }
+
+/** Keep the local Git executable usable without inheriting a different repository or user credentials. */
+export function historyEnvironment(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const paths = Object.entries(env).filter(([key])=>/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|TMP|TEMP|TMPDIR)$/i.test(key));
+  return { ...Object.fromEntries(paths), GIT_NO_LAZY_FETCH:'1', GIT_TERMINAL_PROMPT:'0', GIT_CONFIG_NOSYSTEM:'1' };
+}

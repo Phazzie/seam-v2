@@ -10,7 +10,7 @@ import { notOnList, TESTS_NOT_HERE, wrongUse } from './commandwhy.ts';
 /** An allowed command carries its arguments, and, if it is a seam command, `seam`: the subcommand and what follows it, in lower case. */
 export type Judged = { ok: true; args: string[]; seam?: string[] } | { ok: false; reason: string; args: string[] };
 
-const SEAM_SUBS = new Set(['report', 'status', 'request', 'init', 'install-shortcut', 'help', ...PIPE_COMMANDS]);
+const SEAM_SUBS = new Set(['report', 'status', 'tables', 'table-tests', 'request', 'init', 'install-shortcut', 'help', ...PIPE_COMMANDS]);
 const GIT_READS = new Set(['status', 'log', 'diff', 'show']);
 const RUNS_SOMETHING = 'that option can write a file or run a program';
 /** Long git options that are refused, and why. Git takes any start of a long option, so any start of one of these is refused too. */

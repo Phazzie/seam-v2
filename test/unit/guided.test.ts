@@ -164,3 +164,38 @@ test('an inferred return is unknown on the untouched skeleton and checked on the
   write(key, skeleton.replace(SKELETON_THROW, 'return a + b;'));
   expect(() => guided(root, ['verify', id])).toThrow(/TS2339.*price/);
 }, 30000);
+
+test('history distinguishes a committed baseline from later edits and same-commit work',()=>{
+  const { root, run, write, tests, key } = project();
+  const git = (...args:string[])=>execFileSync('git',['-c','user.name=Test','-c','user.email=test@example.invalid','-c','commit.gpgsign=false',...args],{cwd:root}).toString().trim();
+  git('init','-q');
+  run('scaffold');
+  write('tests/pricing.test.ts',tests);
+  symlinkSync(resolve(import.meta.dirname, '../../node_modules'), join(root, 'node_modules'), 'junction');
+  const receipt = run('baseline');
+  if (!('baselineId' in receipt) || !receipt.baselineId) throw new Error('Expected a baseline');
+  const id = receipt.baselineId;
+  const commit = ()=>{
+    git('add','-f','legacy','tests','replacement','plan');
+    git('commit','-qm','snapshot');
+    return git('rev-parse','HEAD');
+  };
+  const skeleton = readFileSync(join(root,key),'utf8');
+  const start = commit();
+  const compare = ()=>guided(root,['history',id,start]);
+  expect(compare).toThrow(/skeleton/);
+  const body = readFileSync(join(root,key),'utf8').replace(SKELETON_THROW,'return a + b;');
+  write(key,body);
+  expect(compare).toThrow(/distinct/);
+  commit();
+  expect(compare()).toMatchObject({snapshotsMatch:true,preexisting:[],independentReview:false,testExecutionProven:false});
+  write(key,body+'\n// changed');
+  expect(compare()).toMatchObject({snapshotsMatch:false,headMismatch:[key]});
+  const wrongBaseline = commit();
+  write(key,skeleton);
+  const restored = commit();
+  write(key,body);
+  commit();
+  expect(guided(root,['history',id,wrongBaseline])).toMatchObject({snapshotsMatch:false,baselineMismatch:[key]});
+  expect(guided(root,['history',id,restored])).toMatchObject({snapshotsMatch:true,preexisting:[key]});
+},30000);
