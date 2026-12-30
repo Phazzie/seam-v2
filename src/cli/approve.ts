@@ -25,7 +25,7 @@ import { moveFor } from './moves.ts';
 import type { Kind } from './moves.ts';
 import { THE_WINDOW, refusedOutsideWindow } from './owner.ts';
 import type { OwnerIo } from './owner.ts';
-import { fingerprintsFor, loadPending, PENDING_PATH, sameFingerprints } from './pending.ts';
+import { NEXT_PLAN, fingerprintsFor, loadPending, PENDING_PATH, sameFingerprints } from './pending.ts';
 import type { Pending } from './pending.ts';
 
 export const TRIES = 3;
@@ -39,6 +39,7 @@ const refused = (reason: string, retry = false): ApproveResult => ({ ok: false, 
 
 /** Why this request cannot be approved right now: the files are not as they were when it was asked for, or it does not fit the phase. Null if it can. */
 export function approveProblem(ctx: Ctx, pending: Pending, phase: Phase = ctx.state.phase): string | null {
+  if (pending.kind === 'reopen' && (!pending.fingerprints[NEXT_PLAN] || !pending.fingerprints['plan/plan.json'])) return STALE;
   if (!sameFingerprints(fingerprintsFor(ctx, pending.kind), pending.fingerprints)) return STALE;
   if (pending.kind === 'freeze') {
     try { requireRebuildCoverage(ctx); requireCaptures(ctx); } catch (error) { return error instanceof Error ? error.message : 'Check the freeze evidence.'; }
