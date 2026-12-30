@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { behaviorReview } from '../pipeline/behavior-review.ts';
 import { sourceCoverage } from '../pipeline/source-coverage.ts';
 import { mentionsPath, routeFiles, surveyGaps } from '../pipeline/survey.ts';
 import { featureLines, parseTrace, uncovered } from '../pipeline/trace.ts';
@@ -71,8 +72,13 @@ export function reviewCoverage(ctx: Ctx, includeReport = false) {
   }
   const trace = parseTrace(readJson(ctx.root, 'plan/trace.json') ?? []);
   problems.push(...uncovered(ctx.plan, inventory + '\n' + features, trace));
-  const coverage = includeReport && legacy && !problems.length
+  const coverage = (includeReport || ctx.plan.behaviorReview) && legacy && !problems.length
     ? sourceCoverage(ctx.plan, sources, features, inventory, trace) : undefined;
+  if (!problems.length && (includeReport || ctx.plan.behaviorReview)) {
+    const review = behaviorReview(ctx.plan, sources, coverage ?? null);
+    problems.push(...review.problems);
+    return { problems, coverage, behaviorReview: review.report };
+  }
   return { problems, coverage };
 }
 

@@ -1,4 +1,5 @@
 // The one-screen freeze page: what will be built, what is risky, and what the exam let through.
+import type { behaviorReview } from './behavior-review.ts';
 import type { sourceCoverage } from './source-coverage.ts';
 import type { Plan } from '../formats/plan.ts';
 import { dependentCount, plannedFiles } from './planfiles.ts';
@@ -8,6 +9,7 @@ export interface FreezeFacts {
   plan: Plan;
   vague: readonly string[];
   uncovered: readonly string[];
+  behaviorReview?: ReturnType<typeof behaviorReview>['report'];
   coverage?: ReturnType<typeof sourceCoverage>;
   exemptions: readonly string[];
   addresses: readonly string[];
@@ -41,6 +43,14 @@ export function freezePage(facts: FreezeFacts): string {
       const more = items.length > 5 ? ` and ${items.length - 5} more` : '';
       lines.push(`${label} (${items.length}): ${items.slice(0, 5).join(', ')}${more}`);
     };
+    if (plan.behaviorReview) {
+      lines.push('Proposed behavior checks (execution still required)');
+      for (const item of plan.behaviorReview.items) {
+        lines.push(`  ${item.promise} from ${item.source}: ${item.action} → ${item.outcome}. Failure: ${item.failure}. Test: ${item.test}`);
+      }
+      for (const item of plan.behaviorReview.exclusions) lines.push(`  Excluded ${item.source}: ${item.reason}`);
+    } else lines.push('No structured behavior review supplied. File links alone cannot establish equivalent behavior.');
+    show('Original tests awaiting review', facts.behaviorReview?.unreviewedTests ?? []);
     show('Review unmapped source files', unmappedSources);
     show('Inventory lines without a surveyed path', unlinkedInventoryLines);
     show('Promises without source links', links.filter(l => !l.sources.length).map(l => l.id));

@@ -66,6 +66,7 @@ function packagePlugin(output) {
       copyAsset('docs/REBUILD.md', plugin);
       copyAsset('docs/GUIDED.md', plugin);
       copyAsset('docs/VERIFICATION.md', plugin);
+      for (const doc of ['CONTRACT', 'UI-FAILURE-STATES', 'MIGRATION']) copyAsset('docs/templates/' + doc + '.md', plugin);
     }
     // A portable root manifest suppresses hook discovery in some Codex releases.
     copyAsset(templates + 'plugin.json', portable);

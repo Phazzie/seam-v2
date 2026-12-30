@@ -55,7 +55,7 @@ export function guided(cwd: string, args: string[]) {
   const root = guidedRoot(cwd);
   const project = inputs(root);
   const { draft, plan, files } = project;
-  const { draftId, services, buildOrder, sourceCoverage } = draft;
+  const { draftId, services, buildOrder, sourceCoverage, behaviorReview } = draft;
   if (action !== 'verify' && draftId !== expected) throw new Error('Draft changed. Review a fresh preview first.');
   if (action === 'scaffold') {
     createGuided(root, files);
@@ -69,7 +69,7 @@ export function guided(cwd: string, args: string[]) {
     const issues = [...contractIssues(root, appRoot), ...coverageProblems({ root, appRoot, plan })];
     if (issues.length) throw new Error(issues.join('\n'));
     const testTypesChecked = checkTypes(root, plan, 'baseline');
-    return { ...evidence, draftId, baselineId: before.baselineId, testTypesChecked, buildOrder, services, sourceCoverage,
+    return { ...evidence, draftId, baselineId: before.baselineId, testTypesChecked, buildOrder, services, sourceCoverage, behaviorReview,
       next: 'Save this baseline ID outside the project. Implement the planned bodies, then run guided verify with that ID.' };
   }
   if (before.baselineId !== expected) throw new Error('Baseline mismatch. Check the reference, plan, tests, contracts, fixtures and configuration.');
@@ -80,7 +80,7 @@ export function guided(cwd: string, args: string[]) {
   if (after.baselineId !== before.baselineId || after.revision !== before.revision) {
     throw new Error('Inputs changed during verification. Discard these results.');
   }
-  return { ...evidence, draftId, baselineId: expected, revision: before.revision, services, passed, comparison, sourceCoverage,
+  return { ...evidence, draftId, baselineId: expected, revision: before.revision, services, passed, comparison, sourceCoverage, behaviorReview,
     testTypesChecked,
     typeChecked: files.map(f => f.key).filter(path => /\.(?:[cm]?ts|tsx)$/i.test(path)),
     controls: 'Per-file throwing and empty implementations rejected by offline tests.',

@@ -78,6 +78,15 @@ export const SeamPlanSchema = z.strictObject({
 });
 export type SeamPlan = z.infer<typeof SeamPlanSchema>;
 
+const ReviewSchema = z.strictObject({
+  version: z.literal(1),
+  items: z.array(z.strictObject({
+    promise: z.string().regex(PROMISE_ID_PATTERN), source: headerText,
+    action: headerText, outcome: headerText, failure: headerText, test: headerText,
+  })).min(1),
+  exclusions: z.array(z.strictObject({ source: headerText, reason: headerText })),
+});
+
 export const PlanSchema = z.strictObject({
   version: z.literal(1),
   appRoot: z.string(),
@@ -87,6 +96,7 @@ export const PlanSchema = z.strictObject({
   generated: z.array(z.string()),
   packages: z.array(z.string()),
   legacyRoot: z.string().nullable(),
+  behaviorReview: ReviewSchema.optional(),
 }).superRefine((plan, ctx) => {
   const root = posix.normalize(plan.appRoot.replace(/\\/g, '/')).replace(/\/$/, '');
   for (const seam of plan.seams) for (const file of seam.files) {

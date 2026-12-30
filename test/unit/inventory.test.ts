@@ -132,6 +132,19 @@ test('a React mount cannot stand in for an omitted phase, API or synchronization
   expect(page).toContain('Review unmapped source files (2)');
   expect(page).toContain('seam-app/api/_lib/prompts.ts');
   expect(page).toContain('Promises without source links (2)');
+  expect(page).toContain('Original tests awaiting review (1)');
+  const strict = { ...ctx, plan: { ...ctx.plan!, behaviorReview: {
+    version: 1 as const, items: ['P-pricing-1', 'P-pricing-2', 'P-greeting-1'].map(promise => ({
+      promise, source: entries[0], action: 'Sign in', outcome: 'Show price', failure: 'Hide history', test: 'Reload',
+    })), exclusions: [] as { source: string, reason: string }[],
+  } } };
+  app.writeRaw('plan/FEATURES.md', '- P-pricing-1 P-pricing-2 P-greeting-1 display');
+  app.writeRaw('plan/inventory.md', entries.map(key => '- ' + key + ' P-pricing-1 P-pricing-2 P-greeting-1').join('\n'));
+  expect(rebuildIssues(strict)).toEqual([expect.stringContaining('src/services/ai.test.ts')]);
+  strict.plan.behaviorReview.exclusions.push({ source: 'src/services/ai.test.ts', reason: 'Demo fixture' });
+  expect(rebuildIssues(strict)).toEqual([]);
+  expect(showFreezePage(strict)).toContain('Demo fixture');
+  expect(showFreezePage(strict)).toContain('Hide history');
   app.writeRaw('original/src/services/new.ts','export {};');
   expect(rebuildIssues(ctx).join(' ')).toContain('new.ts');
 });

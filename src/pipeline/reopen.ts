@@ -45,6 +45,15 @@ export function reviewChanges(before: Plan, after: Plan): string[] {
   const old = indexPlan(before);
   const next = indexPlan(after);
   const lines = weakened(before, after);
+  if (before.behaviorReview && !after.behaviorReview) lines.push('Removed strict behavior review.');
+  else if (JSON.stringify(before.behaviorReview) !== JSON.stringify(after.behaviorReview)) {
+    for (const key of ['items', 'exclusions'] as const) {
+      const previous = new Set((before.behaviorReview?.[key] ?? []).map(row => JSON.stringify(row)));
+      const proposed = new Set((after.behaviorReview?.[key] ?? []).map(row => JSON.stringify(row)));
+      for (const row of previous) if (!proposed.has(row)) lines.push('Removed from behavior ' + key + ': ' + row);
+      for (const row of proposed) if (!previous.has(row)) lines.push('Added to behavior ' + key + ': ' + row);
+    }
+  }
   for (const [id, current] of next.promises) {
     const previous = old.promises.get(id);
     if (!previous) lines.push(`Added ${id} at ${current.location}: ${JSON.stringify(current.text)}`);
